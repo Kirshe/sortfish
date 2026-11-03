@@ -102,4 +102,23 @@ class EvaluationTests(unittest.TestCase):
             self.assertFalse(report["retrained"])
             self.assertTrue((args.out / "report.md").is_file())
             self.assertTrue((args.out / "incorrect.csv").is_file())
+            updated = json.loads(original)
+            updated["schema_version"] = 2
+            updated["head"].update(kind="binary_logistic", labels=updated["labels"])
+            args.model = root / "version2.json"
+            args.model.write_text(json.dumps(updated))
+            with patch("easy_classifiers.pipeline.fit_head", side_effect=AssertionError("Must not fit")):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    evaluate_finee(args)
+            self.assertEqual(json.loads((args.out / "report.json").read_text())["metrics"], report["metrics"])
         self.assertEqual(model.read_bytes(), original)
+
+    def test_multiclass_model_is_rejected_before_downloading_finee(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.json"
+            labels = ["billing", "shipping", "technical"]
+            path.write_text(json.dumps({"schema_version": 2, "labels": labels,
+                                        "head": {"kind": "multinomial_logistic", "labels": labels}}))
+            with patch("easy_classifiers.evaluate.download_test", side_effect=AssertionError("Must not download")):
+                with self.assertRaisesRegex(ValueError, "requires a classifier with credit/debit"):
+                    evaluate_finee(Namespace(threads=2, model=path))

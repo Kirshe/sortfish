@@ -1,8 +1,10 @@
 # Easy Classifiers
 
-Train a linear credit/debit SMS classifier on frozen ModernBERT embeddings.
-The encoder remains unchanged; only logistic-regression weights and a bias train.
+Train small text classifiers with two or more arbitrary labels on frozen
+ModernBERT embeddings. Each text has one label. The encoder remains unchanged;
+only the linear classification weights and biases train.
 A TF-IDF comparison uses the same split, validation procedure, and linear head.
+Credit/debit SMS remains the included worked example.
 
 ## Setup
 
@@ -17,7 +19,61 @@ Run commands below from the project root. CPU is the default device. Install a
 CPU-only PyTorch wheel from https://download.pytorch.org/whl/cpu if you want to
 avoid installing CUDA libraries on a CPU-only machine.
 
-## Train and evaluate
+## Train your own classifier
+
+Provide a UTF-8 CSV with `text` and `label` columns. Labels are discovered from
+the dataset, sorted deterministically, and stored with the trained head. For
+example, a support-ticket classifier can use `billing`, `shipping`, and
+`technical`. A small synthetic example is in `examples/support-tickets.csv`:
+
+```sh
+.venv/bin/python -m easy_classifiers train \
+  --csv examples/support-tickets.csv \
+  --out artifacts/support-tickets \
+  --features modernbert
+
+.venv/bin/python -m easy_classifiers predict \
+  --model artifacts/support-tickets/modernbert/model.json \
+  --text 'Please send me an invoice for my order.'
+```
+
+Use `--features tfidf` for a quick run without downloading an encoder, or
+`--features both` to compare both approaches. Use a separate output directory
+for each dataset/split. The example demonstrates the workflow, not model quality.
+
+Optional `id` and `group_id` columns retain explicit identities and group related
+examples together. Without `id`, row IDs are generated. Without `group_id`,
+identical texts (after trimming surrounding whitespace) share a group
+automatically. Paraphrases and template variants still need an explicit shared
+group ID to keep them together across splits. Conflicting labels for a group
+are rejected; supplied ID/group columns must be complete.
+
+At the default 20% holdout, every label needs at least three independent groups:
+one for testing and at least two for training-only cross-validation. This is a
+minimum to run the procedure, not a sufficient dataset for reliable evaluation.
+The training and validation partitions retain every label. Multi-label outputs
+(several simultaneous labels per text) require a different training objective.
+
+Two-label tasks use balanced binary logistic regression. Three or more labels
+use balanced multinomial logistic regression with softmax. All scores,
+per-class metrics, confusion matrices, and CSV probability columns follow the
+saved label order. New artifacts use schema version 2; existing version-1
+credit/debit artifacts still load with their original predictions.
+
+For Python applications, including a web backend, reuse a loaded classifier:
+
+```python
+from easy_classifiers.classifier import Classifier
+
+classifier = Classifier("artifacts/support-tickets/modernbert/model.json", offline=True)
+results = classifier.predict(["Please send me my invoice."])
+# Each result contains text, label, and a probabilities dictionary.
+```
+
+The encoder stays loaded on this object between prediction calls. The proposed
+web interface and API are described in [docs/web-ui.md](docs/web-ui.md).
+
+## Train and evaluate the SMS example
 
 The downloaded dataset and prepared CSV are already present. Rebuild the CSV
 when needed with:
@@ -79,8 +135,9 @@ stronger regularization. TF-IDF vocabulary and IDF weights are fit separately
 inside each validation fold, then on the full training partition. Word unigrams
 and bigrams use smoothed IDF and L2 normalization.
 
-The class-balanced logistic head minimizes weighted mean binary cross-entropy
-plus `l2 * ||weights||² / 2`; the bias is unregularized. PyTorch L-BFGS fits this
+The class-balanced logistic head minimizes weighted mean cross-entropy (binary
+for two labels, softmax for three or more) plus `l2 * ||weights||² / 2`; biases
+are unregularized. PyTorch L-BFGS fits this
 small convex model. The test partition does not select regularization or learn
 vocabulary. The saved head remains fit to the training partition only, matching
 the reported evaluation. There is no automatic refit on the test data.
@@ -102,7 +159,7 @@ may still use similar templates. These are preliminary synthetic-data results,
 not evidence of performance across real banks or inboxes. Predicted probabilities
 are not calibrated confidence estimates.
 
-## Predict new SMS
+## Predict new text
 
 ```sh
 .venv/bin/python -m easy_classifiers predict \
@@ -110,8 +167,8 @@ are not calibrated confidence estimates.
   --text 'Your account XX1234 was credited with Rs.500.'
 ```
 
-Repeat `--text` for multiple messages. The command prints JSON labels and both
-class probabilities. The saved encoder revision and preprocessing are reused.
+Repeat `--text` for multiple texts. The command prints JSON labels and every
+class probability. The saved encoder revision and preprocessing are reused.
 The head is small, but ModernBERT inference still requires the encoder weights.
 To try the trained TF-IDF baseline, use its `tfidf/model.json` path instead.
 
@@ -169,7 +226,9 @@ not changed or excluded from the reported metrics.
 
 Tests cover grouped evaluation, train/test isolation, linear-head fitting,
 cache identity, context-length rejection, frozen encoder weights, and saving
-and reloading the encoder/head prediction workflow. Encoder tests create a
+and reloading the encoder/head prediction workflow. Multiclass checks cover
+arbitrary labels, class imbalance, absent evaluation classes, both feature
+extractors, and compatibility with the saved binary models. Encoder tests create a
 tiny random ModernBERT locally; they make no downloads and do not measure the
 quality of the pretrained checkpoint.
 

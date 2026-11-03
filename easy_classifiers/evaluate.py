@@ -10,13 +10,14 @@ from pathlib import Path
 
 import torch
 
-from .data import LABELS
+from .classifier import artifact_labels
 from .features import FrozenEncoder, transform_tfidf
 from .linear import metrics, probabilities
 from .pipeline import write_json
 
 
 DATASET = "Ranjit0034/finee-dataset"
+LABELS = ["credit", "debit"]
 DATASET_URL = f"https://huggingface.co/datasets/{DATASET}"
 FINEE_PROMPTS = (
     "Extract financial entities from this message:",
@@ -153,6 +154,10 @@ def read_examples(path):
 
 def evaluate_finee(args):
     torch.set_num_threads(args.threads)
+    model_bytes = args.model.read_bytes()
+    artifact = json.loads(model_bytes)
+    if artifact_labels(artifact) != LABELS:
+        raise ValueError("FinEE evaluation requires a classifier with credit/debit labels")
     if args.input:
         path = args.input
         source = {"dataset": DATASET, "url": DATASET_URL, "split": "test", "input": str(path),
@@ -162,10 +167,6 @@ def evaluate_finee(args):
         path, source = download_test(args.cache_dir, args.dataset_revision, args.offline)
     examples, skipped, total = read_examples(path)
     print(f"FinEE: {total} rows; evaluating {len(examples)} credit/debit rows; {len(skipped)} unscorable. Duplicates retained; all languages retained.", flush=True)
-    model_bytes = args.model.read_bytes()
-    artifact = json.loads(model_bytes)
-    if artifact.get("schema_version") != 1 or artifact.get("labels") != LABELS:
-        raise ValueError("Unsupported classifier artifact")
     metadata = artifact["features"]
     encoder = None
     if metadata["kind"] == "modernbert":
@@ -185,7 +186,7 @@ def evaluate_finee(args):
         predicted = LABELS[max(range(2), key=lambda i: score[i])]
         predictions.append({**row, "prediction": predicted, "correct": predicted == row["label"],
                             "p_credit": score[0], "p_debit": score[1]})
-    result = metrics([row["label"] for row in examples], all_scores)
+    result = metrics([row["label"] for row in examples], all_scores, LABELS)
     report = {
         "source": source, "model": str(args.model),
         "input_preprocessing_version": 2,

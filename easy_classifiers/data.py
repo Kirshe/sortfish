@@ -8,23 +8,32 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 
-LABELS = ["credit", "debit"]
+def label_vocabulary(rows):
+    """A deterministic column order, learned from the training labels."""
+    return sorted({row["label"] for row in rows})
 
 
 def load_examples(path):
     with Path(path).open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
-        required = {"id", "text", "label", "group_id"}
+        required = {"text", "label"}
         if not required.issubset(reader.fieldnames or []):
             raise ValueError(f"CSV must contain {sorted(required)}")
         rows = list(reader)
+        columns = set(reader.fieldnames or [])
     if not rows:
         raise ValueError("Dataset is empty")
     seen = set()
     text_groups = {}
-    for row in rows:
-        if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
+    for index, row in enumerate(rows):
+        supplied = required | ({"id", "group_id"} & columns)
+        if any(not isinstance(row.get(key), str) or not row[key].strip() for key in supplied):
             raise ValueError("Dataset contains a missing or empty required field")
+        row["label"] = row["label"].strip()
+        if "id" not in columns:
+            row["id"] = f"row-{index + 1}"
+        if "group_id" not in columns:
+            row["group_id"] = hashlib.sha256(row["text"].strip().encode("utf-8")).hexdigest()
         if row["id"] in seen:
             raise ValueError(f"Duplicate record ID: {row['id']}")
         seen.add(row["id"])
@@ -32,8 +41,8 @@ def load_examples(path):
         if text in text_groups and text_groups[text] != row["group_id"]:
             raise ValueError("Identical texts must share a group_id")
         text_groups[text] = row["group_id"]
-    if {row["label"] for row in rows} != set(LABELS):
-        raise ValueError("Dataset must contain both credit and debit labels only")
+    if len(label_vocabulary(rows)) < 2:
+        raise ValueError("Dataset must contain at least two distinct labels")
     group_labels(rows)
     return rows
 
@@ -56,7 +65,7 @@ def split_groups(rows, seed=42, test_fraction=0.2):
         grouped[label].append(group)
     rng = random.Random(seed)
     test_groups = set()
-    for label in LABELS:
+    for label in sorted(grouped):
         groups = grouped[label]
         rng.shuffle(groups)
         n_test = math.ceil(len(groups) * test_fraction)
@@ -72,12 +81,12 @@ def validation_folds(rows, seed=42):
     grouped = defaultdict(list)
     for group, label in sorted(group_labels(rows).items()):
         grouped[label].append(group)
-    n_folds = min(3, *(len(grouped[label]) for label in LABELS))
+    n_folds = min([3] + [len(groups) for groups in grouped.values()])
     if n_folds < 2:
         raise ValueError("Validation needs at least two seed groups per label")
     rng = random.Random(seed)
     buckets = [set() for _ in range(n_folds)]
-    for label in LABELS:
+    for label in sorted(grouped):
         groups = grouped[label]
         rng.shuffle(groups)
         for i, group in enumerate(groups):

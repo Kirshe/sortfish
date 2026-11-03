@@ -10,13 +10,14 @@ from pathlib import Path
 
 import torch
 
-from easy_classifiers.data import LABELS, load_examples, split_groups, validation_folds
+from easy_classifiers.data import load_examples, split_groups, validation_folds
 from easy_classifiers.features import FrozenEncoder, fit_tfidf, transform_tfidf
 from easy_classifiers.linear import fit_head, metrics, probabilities
 from easy_classifiers.pipeline import predict, save_result, split_manifest, train, train_one
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LABELS = ["credit", "debit"]
 
 
 class PipelineTests(unittest.TestCase):
@@ -179,6 +180,22 @@ class EncoderTests(unittest.TestCase):
         self.assertTrue((folder / "report.md").is_file())
         self.assertTrue((folder / "predictions.csv").is_file())
         self.assertEqual(report["test"]["seed_groups"], 4)
+
+    def test_multiclass_frozen_encoder_training_and_reload(self):
+        from easy_classifiers.classifier import Classifier
+
+        texts = {"billing": "bank credited", "shipping": "account debited", "technical": "bank account bank"}
+        rows = [{"id": f"{label}-{i}", "group_id": f"{label}-{i}", "label": label, "text": text}
+                for label, text in texts.items() for i in range(6)]
+        training, test = split_groups(rows)
+        artifact, report, predictions = train_one("modernbert", rows, training, test, self.encoder)
+        folder = self.folder / "multiclass-output"
+        save_result(folder, artifact, report, predictions)
+        classifier = Classifier(folder / "model.json", cache_dir=self.folder / "cache", offline=True)
+        result = classifier.predict(list(texts.values()))
+        self.assertEqual([row["label"] for row in result], list(texts))
+        self.assertEqual(report["message_metrics"]["accuracy"], 1)
+        self.assertFalse(any(parameter.requires_grad for parameter in classifier.encoder.model.parameters()))
 
 
 if __name__ == "__main__":

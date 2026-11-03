@@ -8,7 +8,8 @@ from pathlib import Path
 
 import torch
 
-from .data import LABELS, describe, fingerprint, load_examples, split_groups, validation_folds
+from .classifier import Classifier
+from .data import describe, fingerprint, label_vocabulary, load_examples, split_groups, validation_folds
 from .features import FrozenEncoder, fit_tfidf, transform_tfidf
 from .linear import fit_head, metrics, probabilities
 
@@ -22,7 +23,8 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def seed_metrics(rows, scores):
+def seed_metrics(rows, scores, classes=None):
+    classes = label_vocabulary(rows) if classes is None else classes
     grouped = defaultdict(list)
     labels = {}
     for row, score in zip(rows, scores):
@@ -30,8 +32,8 @@ def seed_metrics(rows, scores):
         labels[row["group_id"]] = row["label"]
     groups = sorted(grouped)
     means = [[sum(score[i] for score in grouped[group]) / len(grouped[group])
-              for i in range(2)] for group in groups]
-    return metrics([labels[group] for group in groups], means)
+              for i in range(len(classes))] for group in groups]
+    return metrics([labels[group] for group in groups], means, classes)
 
 
 def split_manifest(rows, seed, test_fraction):
@@ -50,6 +52,9 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     texts = [row["text"] for row in rows]
     train_texts = [row["text"] for row in train_rows]
     labels = [row["label"] for row in train_rows]
+    classes = label_vocabulary(train_rows)
+    if len(classes) < 2 or any(row["label"] not in classes for row in test_rows):
+        raise ValueError("Training must contain at least two labels and cover every test label")
     embeddings = encoder.cached_encode(texts, batch_size) if encoder else None
     train_x = embeddings[train_indices] if embeddings is not None else None
     folds = []
@@ -69,7 +74,7 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
         scores = []
         for fit_rows, valid_rows, fit_x, valid_x in folds:
             head = fit_head(fit_x, [row["label"] for row in fit_rows], l2)
-            scores.append(seed_metrics(valid_rows, probabilities(valid_x, head))["macro_f1"])
+            scores.append(seed_metrics(valid_rows, probabilities(valid_x, head), classes)["macro_f1"])
         candidates.append({"l2": l2, "fold_seed_macro_f1": scores,
                            "mean_seed_macro_f1": sum(scores) / len(scores)})
     # Candidates are strongest regularization first; exact ties favor that choice.
@@ -85,9 +90,9 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     scores = probabilities(test_x, head)
     predictions = []
     for row, score in zip(test_rows, scores):
-        label = LABELS[max(range(2), key=lambda i: score[i])]
+        label = classes[max(range(len(classes)), key=lambda i: score[i])]
         predictions.append({**row, "prediction": label, "correct": label == row["label"],
-                            "p_credit": score[0], "p_debit": score[1]})
+                            **{f"p_{name}": value for name, value in zip(classes, score)}})
     versions = {}
     for package in ["torch", "transformers", "tokenizers"]:
         try:
@@ -95,26 +100,28 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
         except PackageNotFoundError:
             pass
     artifact = {
-        "schema_version": 1, "labels": LABELS, "features": feature_config, "head": head,
+        "schema_version": 2, "task": "single_label_classification",
+        "labels": classes, "features": feature_config, "head": head,
         "training": {"dataset_sha256": fingerprint(rows), "seed": seed,
                      "ids": [row["id"] for row in train_rows],
                      "group_ids": sorted({row["group_id"] for row in train_rows}),
                      "class_weight": "balanced", "trained_on": "training partition only"},
         "versions": versions,
     }
-    majority = max(LABELS, key=labels.count)
-    majority_scores = [[float(label == majority) for label in LABELS] for _ in test_rows]
+    majority = max(classes, key=labels.count)
+    majority_scores = [[float(label == majority) for label in classes] for _ in test_rows]
     report = {
         "features": kind, "encoder": feature_config if encoder else None,
         "train": describe(train_rows), "test": describe(test_rows),
         "selected_l2": best["l2"], "validation": candidates,
-        "message_metrics": metrics([row["label"] for row in test_rows], scores),
-        "seed_metrics": seed_metrics(test_rows, scores),
-        "majority_baseline_seed_metrics": seed_metrics(test_rows, majority_scores),
+        "labels": classes,
+        "message_metrics": metrics([row["label"] for row in test_rows], scores, classes),
+        "seed_metrics": seed_metrics(test_rows, scores, classes),
+        "majority_baseline_seed_metrics": seed_metrics(test_rows, majority_scores, classes),
         "incorrect_predictions": [row for row in predictions if not row["correct"]],
-        "limitations": ["Small synthetic dataset; this is a preliminary template holdout.",
-                        "Separate seeds can still share similar wording.",
-                        "Only completed credit/debit inputs are in scope; scores are not calibrated."],
+        "limitations": ["Small holdouts can give uncertain estimates of performance.",
+                        "Separate groups can still share similar wording; group related examples together.",
+                        "Predictions always choose a training label; scores are not calibrated."],
     }
     return artifact, report, predictions
 
@@ -137,7 +144,8 @@ def save_result(folder, artifact, report, predictions):
              "| --- | ---: | ---: | ---: | ---: |"]
     for label, values in results["per_class"].items():
         lines.append(f"| {label} | {values['precision']:.3f} | {values['recall']:.3f} | {values['f1']:.3f} | {values['support']} |")
-    lines += ["", "Confusion matrix: rows are actual, columns predicted; order is credit, debit.", "",
+    order = json.dumps(results["confusion_matrix"]["labels"], ensure_ascii=False)
+    lines += ["", f"Confusion matrix: rows are actual, columns predicted; label order: {order}.", "",
               "```text", *[str(row) for row in results["confusion_matrix"]["values"]], "```", "",
               "The saved head is trained on the training partition only.", "",
               "See predictions.csv for every test example and report.json for validation scores,",
@@ -167,22 +175,6 @@ def train(args):
 
 def predict(args):
     torch.set_num_threads(args.threads)
-    artifact = json.loads(args.model.read_text(encoding="utf-8"))
-    if artifact.get("schema_version") != 1 or artifact.get("labels") != LABELS:
-        raise ValueError("Unsupported classifier artifact")
-    if any(not text.strip() for text in args.text):
-        raise ValueError("Prediction text must not be empty")
-    metadata = artifact["features"]
-    if metadata["kind"] == "tfidf":
-        features = transform_tfidf(args.text, metadata)
-    elif metadata["kind"] == "modernbert":
-        encoder = FrozenEncoder(metadata["model_id"], metadata["revision"], args.cache_dir,
-                                args.offline, args.device, expected=metadata)
-        features = encoder.encode(args.text, args.batch_size)
-    else:
-        raise ValueError("Unsupported feature extractor")
-    results = []
-    for text, scores in zip(args.text, probabilities(features, artifact["head"])):
-        results.append({"text": text, "label": LABELS[max(range(2), key=lambda i: scores[i])],
-                        "probabilities": dict(zip(LABELS, scores))})
+    classifier = Classifier(args.model, args.cache_dir, args.offline, args.device)
+    results = classifier.predict(args.text, args.batch_size)
     print(json.dumps(results, indent=2, ensure_ascii=False))

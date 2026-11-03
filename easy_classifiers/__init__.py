@@ -1,1 +1,1 @@
-"""Frozen text embeddings and a linear credit/debit classifier."""
+"""Frozen text embeddings and small linear classifiers with arbitrary labels."""

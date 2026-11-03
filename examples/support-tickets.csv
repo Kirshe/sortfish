@@ -1,0 +1,19 @@
+text,label
+Please send an invoice for my purchase.,billing
+The invoice has the wrong billing address.,billing
+Why was my payment charged twice?,billing
+I need a receipt for this payment.,billing
+How can I update my billing details?,billing
+There is an unexpected charge on my bill.,billing
+Where is my parcel being shipped?,shipping
+My delivery has not arrived yet.,shipping
+Can I change the delivery address?,shipping
+Please share the parcel tracking number.,shipping
+The shipment was delivered to another house.,shipping
+When will you dispatch my shipment?,shipping
+The application crashes when I open settings.,technical
+An error prevents the application from starting.,technical
+The application freezes after the latest update.,technical
+How can I fix this software error?,technical
+The software crashes when I upload a file.,technical
+I cannot install the application update.,technical

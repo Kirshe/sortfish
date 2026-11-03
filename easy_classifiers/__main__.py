@@ -6,17 +6,18 @@ from .features import DEFAULT_MODEL
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Train a credit/debit SMS classifier with frozen embeddings.")
+    parser = argparse.ArgumentParser(description="Train small text classifiers with frozen embeddings and arbitrary labels.")
     commands = parser.add_subparsers(dest="command", required=True)
     training = commands.add_parser("train", help="Train and evaluate on a holdout of complete seed groups")
-    training.add_argument("--csv", type=Path, default=Path("data/processed/credit-debit.csv"))
+    training.add_argument("--csv", type=Path, default=Path("data/processed/credit-debit.csv"),
+                          help="CSV with text,label and optional id,group_id columns")
     training.add_argument("--out", type=Path, default=Path("artifacts/credit-debit"))
     training.add_argument("--features", choices=["both", "modernbert", "tfidf"], default="both")
     training.add_argument("--model-id", default=DEFAULT_MODEL)
     training.add_argument("--revision", default="main")
     training.add_argument("--seed", type=int, default=42)
     training.add_argument("--test-fraction", type=float, default=0.2)
-    prediction = commands.add_parser("predict", help="Load a saved classifier and classify SMS text")
+    prediction = commands.add_parser("predict", help="Load a saved classifier and classify text")
     prediction.add_argument("--model", type=Path, required=True)
     prediction.add_argument("--text", action="append", required=True)
     evaluation = commands.add_parser("evaluate-finee", help="Score the saved classifier on FinEE's test split; keep duplicates")
