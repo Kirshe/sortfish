@@ -1,0 +1,44 @@
+import argparse
+import sys
+from pathlib import Path
+
+from .features import DEFAULT_MODEL
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Train a credit/debit SMS classifier with frozen embeddings.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    training = commands.add_parser("train", help="Train and evaluate on a holdout of complete seed groups")
+    training.add_argument("--csv", type=Path, default=Path("data/processed/credit-debit.csv"))
+    training.add_argument("--out", type=Path, default=Path("artifacts/credit-debit"))
+    training.add_argument("--features", choices=["both", "modernbert", "tfidf"], default="both")
+    training.add_argument("--model-id", default=DEFAULT_MODEL)
+    training.add_argument("--revision", default="main")
+    training.add_argument("--seed", type=int, default=42)
+    training.add_argument("--test-fraction", type=float, default=0.2)
+    prediction = commands.add_parser("predict", help="Load a saved classifier and classify SMS text")
+    prediction.add_argument("--model", type=Path, required=True)
+    prediction.add_argument("--text", action="append", required=True)
+    for command in [training, prediction]:
+        command.add_argument("--cache-dir", type=Path, default=Path(".cache"))
+        command.add_argument("--offline", action="store_true", help="Use cached/local model files only")
+        command.add_argument("--device", default="cpu", help="Encoder device, e.g. cpu or cuda")
+        command.add_argument("--batch-size", type=int, default=8)
+        command.add_argument("--threads", type=int, default=2)
+    args = parser.parse_args()
+    if args.batch_size < 1 or args.threads < 1:
+        parser.error("--batch-size and --threads must be positive")
+    try:
+        from .pipeline import predict, train
+
+        (train if args.command == "train" else predict)(args)
+    except (OSError, ValueError, RuntimeError, ImportError, KeyError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        if args.command == "train":
+            print("Completed results, if any, remain in the output directory. Model files must be downloaded once before offline embedding runs.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

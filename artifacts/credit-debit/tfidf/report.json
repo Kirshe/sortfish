@@ -1,0 +1,221 @@
+{
+  "features": "tfidf",
+  "encoder": null,
+  "train": {
+    "messages": 75,
+    "seed_groups": 25,
+    "messages_by_label": {
+      "debit": 60,
+      "credit": 15
+    },
+    "seed_groups_by_label": {
+      "debit": 20,
+      "credit": 5
+    }
+  },
+  "test": {
+    "messages": 24,
+    "seed_groups": 8,
+    "messages_by_label": {
+      "debit": 18,
+      "credit": 6
+    },
+    "seed_groups_by_label": {
+      "debit": 6,
+      "credit": 2
+    }
+  },
+  "selected_l2": 1.0,
+  "validation": [
+    {
+      "l2": 1.0,
+      "fold_seed_macro_f1": [
+        0.8,
+        0.43750000000000006,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    },
+    {
+      "l2": 0.1,
+      "fold_seed_macro_f1": [
+        0.8,
+        0.43750000000000006,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    },
+    {
+      "l2": 0.01,
+      "fold_seed_macro_f1": [
+        0.8,
+        0.43750000000000006,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    },
+    {
+      "l2": 0.001,
+      "fold_seed_macro_f1": [
+        0.8,
+        0.43750000000000006,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    },
+    {
+      "l2": 0.0001,
+      "fold_seed_macro_f1": [
+        0.8,
+        0.43750000000000006,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    }
+  ],
+  "message_metrics": {
+    "accuracy": 0.875,
+    "macro_f1": 0.7948717948717948,
+    "per_class": {
+      "credit": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 6
+      },
+      "debit": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.923076923076923,
+        "support": 18
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          3,
+          3
+        ],
+        [
+          0,
+          18
+        ]
+      ]
+    }
+  },
+  "seed_metrics": {
+    "accuracy": 0.875,
+    "macro_f1": 0.7948717948717948,
+    "per_class": {
+      "credit": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "debit": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.923076923076923,
+        "support": 6
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "majority_baseline_seed_metrics": {
+    "accuracy": 0.75,
+    "macro_f1": 0.42857142857142855,
+    "per_class": {
+      "credit": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "debit": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571428571428571,
+        "support": 6
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "incorrect_predictions": [
+    {
+      "id": "card-payment-credit-029",
+      "text": "Your payment of Rs.1,644.55 has been credited to your SBI Credit Card ending with 5667. Your available limit is Rs.48,355.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.4985775647221852,
+      "p_debit": 0.5014224352778148
+    },
+    {
+      "id": "card-payment-credit-029-v1",
+      "text": "Your payment of Rs.1,781.55 has been credited to your SBI Credit Card ending with 5804. Your available limit is Rs.48,492.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.4985775647221852,
+      "p_debit": 0.5014224352778148
+    },
+    {
+      "id": "card-payment-credit-029-v2",
+      "text": "Your payment of Rs.1,918.55 has been credited to your SBI Credit Card ending with 5941. Your available limit is Rs.48,629.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.4985775647221852,
+      "p_debit": 0.5014224352778148
+    }
+  ],
+  "limitations": [
+    "Small synthetic dataset; this is a preliminary template holdout.",
+    "Separate seeds can still share similar wording.",
+    "Only completed credit/debit inputs are in scope; scores are not calibrated."
+  ]
+}

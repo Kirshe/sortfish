@@ -1,0 +1,189 @@
+[
+  {
+    "id": "debit-with-available-balance",
+    "input": {
+      "body": "Rs.1,234.50 debited from A/c XX1234 on 04-Sep-26 at MERCHANT via UPI. Avl Bal Rs.10,000.00. Never share OTP with anyone."
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 123450,
+        "currency": "INR",
+        "accountHint": "1234",
+        "merchant": "MERCHANT",
+        "channel": "upi",
+        "occurredAt": "2026-09-04T00:00:00.000Z",
+        "availableBalancePaise": 1000000,
+        "parserId": "generic"
+      }
+    }
+  },
+  {
+    "id": "card-spend",
+    "input": {
+      "body": "INR 500.00 spent on HDFC Bank Card XX4321 at AMAZON on 04-Sep-26"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 50000,
+        "currency": "INR",
+        "cardHint": "4321",
+        "merchant": "AMAZON",
+        "channel": "card",
+        "occurredAt": "2026-09-04T00:00:00.000Z",
+        "parserId": "generic"
+      }
+    }
+  },
+  {
+    "id": "upi-pay",
+    "input": {
+      "body": "UPI txn of Rs.250 to john@oksbi from HDFC A/c XX1234 on 04/09/2026"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 25000,
+        "currency": "INR",
+        "accountHint": "1234",
+        "merchant": "john",
+        "upiId": "john@oksbi",
+        "channel": "upi",
+        "occurredAt": "2026-09-04T00:00:00.000Z",
+        "parserId": "generic"
+      }
+    }
+  },
+  {
+    "id": "credit-refund",
+    "input": {
+      "body": "Rs.5,000.00 credited to A/c XX9876 on 15/08/26. Avl Bal Rs.12,000"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "credit",
+        "amountPaise": 500000,
+        "currency": "INR",
+        "accountHint": "9876",
+        "channel": "unknown",
+        "occurredAt": "2026-08-15T00:00:00.000Z",
+        "availableBalancePaise": 1200000,
+        "parserId": "generic"
+      }
+    }
+  },
+  {
+    "id": "ignore-otp",
+    "input": {
+      "body": "Your OTP is 482193 for login. Do not share OTP with anyone."
+    },
+    "expected": {
+      "ok": false,
+      "reason": "ignored",
+      "category": "otp"
+    }
+  },
+  {
+    "id": "ignore-promo",
+    "input": {
+      "body": "Limited period offer! Apply now for a pre-approved credit card. Click here to download the app."
+    },
+    "expected": {
+      "ok": false,
+      "reason": "ignored",
+      "category": "promo"
+    }
+  },
+  {
+    "id": "hdfc-sender-institution",
+    "input": {
+      "body": "Rs.1,234.50 debited from A/c XX1234 on 04-Sep-26 at MERCHANT via UPI. Avl Bal Rs.10,000.00.",
+      "sender": "VM-HDFCBK"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 123450,
+        "accountHint": "1234",
+        "institutionHint": "HDFC",
+        "instrumentKind": "account"
+      }
+    }
+  },
+  {
+    "id": "card-with-available-limit",
+    "input": {
+      "body": "INR 500.00 spent on HDFC Bank Card XX4321 at AMAZON on 04-Sep-26. Avl Limit Rs.48,200.00",
+      "sender": "HDFCBK"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 50000,
+        "cardHint": "4321",
+        "institutionHint": "HDFC",
+        "instrumentKind": "card",
+        "availableLimitPaise": 4820000
+      }
+    }
+  },
+  {
+    "id": "emi-savings-and-loan-account",
+    "input": {
+      "body": "EMI of Rs.12,340.00 for Loan A/c XX7788 has been debited from A/c XX1234 on 05-Sep-26. Avl Bal Rs.5,900.00.",
+      "sender": "VM-HDFCBK"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 1234000,
+        "accountHint": "1234",
+        "loanHint": "7788",
+        "institutionHint": "HDFC",
+        "instrumentKind": "account",
+        "availableBalancePaise": 590000
+      }
+    }
+  },
+  {
+    "id": "loan-credit-to-loan-account",
+    "input": {
+      "body": "Rs.50,000.00 credited to Loan A/c XX7788 on 01-Sep-26.",
+      "sender": "SBIINB"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "credit",
+        "amountPaise": 5000000,
+        "loanHint": "7788",
+        "institutionHint": "SBI",
+        "instrumentKind": "loan"
+      }
+    }
+  },
+  {
+    "id": "emi-savings-only-is-bank",
+    "input": {
+      "body": "EMI of Rs.8,000.00 has been debited from A/c XX1234 on 05-Sep-26. Avl Bal Rs.10,000.00.",
+      "sender": "VM-HDFCBK"
+    },
+    "expected": {
+      "ok": true,
+      "transaction": {
+        "direction": "debit",
+        "amountPaise": 800000,
+        "accountHint": "1234",
+        "instrumentKind": "account"
+      }
+    }
+  }
+]

@@ -1,0 +1,14 @@
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+/.agents/
+/.aws/
+/.codex/
+.env
+.env.*
+!.env.example
+*.bundle
+/artifacts/*
+!/artifacts/credit-debit/
+!/artifacts/sms-fixtures/

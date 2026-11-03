@@ -1,0 +1,238 @@
+{
+  "features": "modernbert",
+  "encoder": {
+    "kind": "modernbert",
+    "model_id": "Alibaba-NLP/gte-modernbert-base",
+    "revision": "e7f32e3c00f91d699e8c43b53106206bcc72bb22",
+    "local_fingerprint": null,
+    "pooling": "cls",
+    "normalize": "l2",
+    "input_prefix": "",
+    "max_tokens": 8192,
+    "dimension": 768,
+    "dtype": "float32",
+    "extraction_version": 1,
+    "software": {
+      "torch": "2.14.0+cpu",
+      "transformers": "5.17.0",
+      "tokenizers": "0.23.2"
+    }
+  },
+  "train": {
+    "messages": 75,
+    "seed_groups": 25,
+    "messages_by_label": {
+      "debit": 60,
+      "credit": 15
+    },
+    "seed_groups_by_label": {
+      "debit": 20,
+      "credit": 5
+    }
+  },
+  "test": {
+    "messages": 24,
+    "seed_groups": 8,
+    "messages_by_label": {
+      "debit": 18,
+      "credit": 6
+    },
+    "seed_groups_by_label": {
+      "debit": 6,
+      "credit": 2
+    }
+  },
+  "selected_l2": 0.001,
+  "validation": [
+    {
+      "l2": 1.0,
+      "fold_seed_macro_f1": [
+        0.39999999999999997,
+        0.39999999999999997,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.4205128205128205
+    },
+    {
+      "l2": 0.1,
+      "fold_seed_macro_f1": [
+        0.39999999999999997,
+        0.39999999999999997,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.4205128205128205
+    },
+    {
+      "l2": 0.01,
+      "fold_seed_macro_f1": [
+        0.39999999999999997,
+        0.6785714285714286,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5133699633699633
+    },
+    {
+      "l2": 0.001,
+      "fold_seed_macro_f1": [
+        0.43750000000000006,
+        0.8,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    },
+    {
+      "l2": 0.0001,
+      "fold_seed_macro_f1": [
+        0.43750000000000006,
+        0.8,
+        0.4615384615384615
+      ],
+      "mean_seed_macro_f1": 0.5663461538461538
+    }
+  ],
+  "message_metrics": {
+    "accuracy": 0.875,
+    "macro_f1": 0.7948717948717948,
+    "per_class": {
+      "credit": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 6
+      },
+      "debit": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.923076923076923,
+        "support": 18
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          3,
+          3
+        ],
+        [
+          0,
+          18
+        ]
+      ]
+    }
+  },
+  "seed_metrics": {
+    "accuracy": 0.875,
+    "macro_f1": 0.7948717948717948,
+    "per_class": {
+      "credit": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "debit": {
+        "precision": 0.8571428571428571,
+        "recall": 1.0,
+        "f1": 0.923076923076923,
+        "support": 6
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "majority_baseline_seed_metrics": {
+    "accuracy": 0.75,
+    "macro_f1": 0.42857142857142855,
+    "per_class": {
+      "credit": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "debit": {
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571428571428571,
+        "support": 6
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "incorrect_predictions": [
+    {
+      "id": "card-payment-credit-029",
+      "text": "Your payment of Rs.1,644.55 has been credited to your SBI Credit Card ending with 5667. Your available limit is Rs.48,355.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.3818639142248108,
+      "p_debit": 0.6181360857751892
+    },
+    {
+      "id": "card-payment-credit-029-v1",
+      "text": "Your payment of Rs.1,781.55 has been credited to your SBI Credit Card ending with 5804. Your available limit is Rs.48,492.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.40726594868465493,
+      "p_debit": 0.5927340513153451
+    },
+    {
+      "id": "card-payment-credit-029-v2",
+      "text": "Your payment of Rs.1,918.55 has been credited to your SBI Credit Card ending with 5941. Your available limit is Rs.48,629.45.",
+      "label": "credit",
+      "group_id": "card-payment-credit-029",
+      "prediction": "debit",
+      "correct": false,
+      "p_credit": 0.36526247883629925,
+      "p_debit": 0.6347375211637007
+    }
+  ],
+  "limitations": [
+    "Small synthetic dataset; this is a preliminary template holdout.",
+    "Separate seeds can still share similar wording.",
+    "Only completed credit/debit inputs are in scope; scores are not calibrated."
+  ]
+}

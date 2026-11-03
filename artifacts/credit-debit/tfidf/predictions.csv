@@ -1,0 +1,25 @@
+id,text,label,group_id,prediction,correct,p_credit,p_debit
+card-hdfc-debit-012,Thank you for using your HDFC Bank Debit Card ending 4321 for INR 749.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012,debit,True,0.49542346656193326,0.5045765334380667
+card-sbi-credit-014,"Rs.3,499.00 spent on your SBI Credit Card ending 1122 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,500.00.",debit,card-sbi-credit-014,debit,True,0.4956824286483591,0.5043175713516409
+card-generic-spent-017,Rs.500.00 has been spent on your Card XX1234 at BIGBAZAAR.,debit,card-generic-spent-017,debit,True,0.4966728330773601,0.5033271669226399
+imps-debit-020,"Rs.12,000.00 debited from A/c XX1234 via IMPS on 05-08-26 Ref N186212345678 to NAME SURNAME. Avl Bal Rs.8,000.00",debit,imps-debit-020,debit,True,0.49521396274905627,0.5047860372509437
+wallet-debit-021,Rs.250 debited from Paytm wallet. Available bal Rs.750.,debit,wallet-debit-021,debit,True,0.49870819680428147,0.5012918031957185
+upi-decimal-024,₹99.5 debited from A/c XX1234 at CHAI POINT on 12-08-26.,debit,upi-decimal-024,debit,True,0.49366766856160305,0.506332331438397
+salary-neft-credit-028,"Rs.1,50,000.00 credited to A/c XX1234 on 01-08-26 by NEFT Ref N186212345679 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,000.00",credit,salary-neft-credit-028,credit,True,0.5003845831238705,0.4996154168761295
+card-payment-credit-029,"Your payment of Rs.1,644.55 has been credited to your SBI Credit Card ending with 5667. Your available limit is Rs.48,355.45.",credit,card-payment-credit-029,debit,False,0.4985775647221852,0.5014224352778148
+card-hdfc-debit-012-v1,Thank you for using your HDFC Bank Debit Card ending 4458 for INR 886.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012,debit,True,0.49542346656193326,0.5045765334380667
+card-hdfc-debit-012-v2,Thank you for using your HDFC Bank Debit Card ending 4595 for INR 1023.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012,debit,True,0.49542346656193326,0.5045765334380667
+card-sbi-credit-014-v1,"Rs.3,636.00 spent on your SBI Credit Card ending 1259 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,637.00.",debit,card-sbi-credit-014,debit,True,0.4956824286483591,0.5043175713516409
+card-sbi-credit-014-v2,"Rs.3,773.00 spent on your SBI Credit Card ending 1396 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,774.00.",debit,card-sbi-credit-014,debit,True,0.4956824286483591,0.5043175713516409
+card-generic-spent-017-v1,Rs.637.00 has been spent on your Card XX1371 at BIGBAZAAR.,debit,card-generic-spent-017,debit,True,0.4966728330773601,0.5033271669226399
+card-generic-spent-017-v2,Rs.774.00 has been spent on your Card XX1508 at BIGBAZAAR.,debit,card-generic-spent-017,debit,True,0.4966728330773601,0.5033271669226399
+imps-debit-020-v1,"Rs.12,137.00 debited from A/c XX1371 via IMPS on 05-08-26 Ref N186212345815 to NAME SURNAME. Avl Bal Rs.8,137.00",debit,imps-debit-020,debit,True,0.49521396274905627,0.5047860372509437
+imps-debit-020-v2,"Rs.12,274.00 debited from A/c XX1508 via IMPS on 05-08-26 Ref N186212345952 to NAME SURNAME. Avl Bal Rs.8,274.00",debit,imps-debit-020,debit,True,0.49521396274905627,0.5047860372509437
+wallet-debit-021-v1,Rs.387 debited from Paytm wallet. Available bal Rs.887.,debit,wallet-debit-021,debit,True,0.49870819680428147,0.5012918031957185
+wallet-debit-021-v2,Rs.524 debited from Paytm wallet. Available bal Rs.1024.,debit,wallet-debit-021,debit,True,0.49870819680428147,0.5012918031957185
+upi-decimal-024-v1,₹236.50 debited from A/c XX1371 at CHAI POINT on 12-08-26.,debit,upi-decimal-024,debit,True,0.49324289339935,0.50675710660065
+upi-decimal-024-v2,₹373.50 debited from A/c XX1508 at CHAI POINT on 12-08-26.,debit,upi-decimal-024,debit,True,0.49324289339935,0.50675710660065
+salary-neft-credit-028-v1,"Rs.1,50,137.00 credited to A/c XX1371 on 01-08-26 by NEFT Ref N186212345816 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,137.00",credit,salary-neft-credit-028,credit,True,0.5003845831238705,0.4996154168761295
+salary-neft-credit-028-v2,"Rs.1,50,274.00 credited to A/c XX1508 on 01-08-26 by NEFT Ref N186212345953 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,274.00",credit,salary-neft-credit-028,credit,True,0.5003845831238705,0.4996154168761295
+card-payment-credit-029-v1,"Your payment of Rs.1,781.55 has been credited to your SBI Credit Card ending with 5804. Your available limit is Rs.48,492.45.",credit,card-payment-credit-029,debit,False,0.4985775647221852,0.5014224352778148
+card-payment-credit-029-v2,"Your payment of Rs.1,918.55 has been credited to your SBI Credit Card ending with 5941. Your available limit is Rs.48,629.45.",credit,card-payment-credit-029,debit,False,0.4985775647221852,0.5014224352778148

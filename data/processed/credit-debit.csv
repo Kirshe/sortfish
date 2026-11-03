@@ -1,0 +1,100 @@
+id,text,label,group_id
+upi-hdfc-multiline-001,Sent Rs.500.00\nFrom HDFC Bank A/C XX1234\nTo SWIGGY\nOn 12/08/26\nRef 123456789001\nNot You? Report it to your bank.,debit,upi-hdfc-multiline-001
+upi-hdfc-vpa-002,Rs.500.00 debited from A/c XX4321 on 20-Aug-26 to merchant@upi (UPI Ref No 123456789002),debit,upi-hdfc-vpa-002
+upi-sbi-currencyless-003,"Dear UPI user A/C X5678 debited by 420.50 on date 12Aug26 trf to COFFEE SHOP Refno 123456789003. If not you, report it to your bank. -SBI",debit,upi-sbi-currencyless-003
+upi-sbi-avl-bal-004,"Dear Customer, Your A/C XXXXX910826 has a debit by transfer of Rs 147.50 on 20/08/26. Avl Bal Rs 800.50.-SBI",debit,upi-sbi-avl-bal-004
+upi-axis-p2m-005,"Debit INR 500.00 A/c no. XX8926 on 12-08-26. Info- UPI/P2M/123456789004/ZOMATO. Avl Bal- INR 5,000.00",debit,upi-axis-p2m-005
+upi-kotak-vpa-006,Sent Rs.250.00 from Kotak Bank AC X2468 to swiggy@ybl on 12-08-26. UPI Ref 123456789005.,debit,upi-kotak-vpa-006
+upi-federal-vpa-007,Rs 50.00 debited from your A/c using UPI on 03-08-26 16:44:28 to VPA cafe4321@oksbi - UPI Ref No 123456789006 - Federal Bank,debit,upi-federal-vpa-007
+upi-uco-short-008,A/c XX8360 Debited with Rs. 19.00 on 07-08-2026 by UCO-UPI. Avl Bal Rs.32.98. Report disputes through the bank app.,debit,upi-uco-short-008
+upi-union-mobile-bank-009,A/c *9172 Debited for Rs:50.00 on 11-08-2026 19:44:40 by Mob Bk ref no 123456789007 Avl Bal Rs:1870.55. -Union Bank,debit,upi-union-mobile-bank-009
+bank-account-deducted-010,An amount of Rs 500 has been deducted from your account ending with 3187 on 12-08-26.,debit,bank-account-deducted-010
+netbanking-hdfc-011,"Thanks for paying Rs.21,660.00 from A/c XXXX1111 to CBDT TAX via HDFC Bank NetBanking. Please contact the bank if this was not you.",debit,netbanking-hdfc-011
+card-hdfc-debit-012,Thank you for using your HDFC Bank Debit Card ending 4321 for INR 749.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012
+card-hdfc-credit-013,"INR 1,999.00 spent on HDFC Bank CREDIT Card ending 7788 at AMAZON on 2026-08-12 18:20:00. Avl bal INR 48,001.00, curr o/s INR 12,999.00.",debit,card-hdfc-credit-013
+card-sbi-credit-014,"Rs.3,499.00 spent on your SBI Credit Card ending 1122 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,500.00.",debit,card-sbi-credit-014
+card-axis-verb-first-015,"Spent Card no. XX3344 INR 449.00 05-08-26 20:15:32 SWIGGY Avl Lmt INR 55,000. Not you? Report it through the bank app.",debit,card-axis-verb-first-015
+card-icici-016,"INR 500.00 spent using ICICI Bank Card XX5678 on 06-Aug-26 at Swiggy. Avl Limit: INR 1,50,000.00.",debit,card-icici-016
+card-generic-spent-017,Rs.500.00 has been spent on your Card XX1234 at BIGBAZAAR.,debit,card-generic-spent-017
+card-rupay-upi-018,Rs.699.00 has been debited from your HDFC Bank RuPay Credit Card XX5566 to grocery@upi on 12-08-26. UPI Ref 123456789008.,debit,card-rupay-upi-018
+atm-withdrawal-019,"Rs.2,000 withdrawn from A/c XX1234 at ATM SECTOR 18 on 12-08-26. Avl Bal Rs.8,000.00.",debit,atm-withdrawal-019
+imps-debit-020,"Rs.12,000.00 debited from A/c XX1234 via IMPS on 05-08-26 Ref N186212345678 to NAME SURNAME. Avl Bal Rs.8,000.00",debit,imps-debit-020
+wallet-debit-021,Rs.250 debited from Paytm wallet. Available bal Rs.750.,debit,wallet-debit-021
+upi-paid-vpa-022,Rs.420.50 paid to zomato@paytm from A/c XX1234 on 12-08-26. UPI Ref No 123456789009.,debit,upi-paid-vpa-022
+upi-app-order-023,Payment Confirmed! Your Swiggy Order #EXAMPLE001 of Rs.356.0 was successfully paid on 26/08/2026 at 10:38 PM. Txn ID: 123456789010.,debit,upi-app-order-023
+upi-decimal-024,₹99.5 debited from A/c XX1234 at CHAI POINT on 12-08-26.,debit,upi-decimal-024
+card-annual-fee-025,Your Debit card annual fee of Rs.399.00 has been debited from your account.,debit,card-annual-fee-025
+upi-credit-026,"Dear SBI UPI User, ur A/c X0429 credited by Rs500 on 04Aug26 by Ref no 123456789011.",credit,upi-credit-026
+upi-credit-vpa-027,HDFC Bank: Rs.1.00 credited to a/c XXXXXX2002 on 23-08-26 by a/c linked to VPA example@fam (UPI Ref No 123456789012).,credit,upi-credit-vpa-027
+salary-neft-credit-028,"Rs.1,50,000.00 credited to A/c XX1234 on 01-08-26 by NEFT Ref N186212345679 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,000.00",credit,salary-neft-credit-028
+card-payment-credit-029,"Your payment of Rs.1,644.55 has been credited to your SBI Credit Card ending with 5667. Your available limit is Rs.48,355.45.",credit,card-payment-credit-029
+card-refund-030,"Rs.1,299.00 has been refunded to your HDFC Bank Card x1234 by AMAZON.",credit,card-refund-030
+bank-refund-031,Rs.499.00 credited to your A/c XX1234 on 06-08-26 towards refund from AMAZON Ref 123456789013.,credit,bank-refund-031
+wallet-topup-033,"Rs.750.00 received in your Paytm wallet from A/c XX1234. Wallet balance Rs.2,000.00.",credit,wallet-topup-033
+bank-account-avl-bal-058,"INR 2,400 debited from A/c no. XX3423 on 18-Aug-26 at SAMPLE STORE. Avl Bal- INR 2,343.23.",debit,bank-account-avl-bal-058
+upi-hdfc-multiline-001-v1,Sent Rs.637.00\nFrom HDFC Bank A/C XX1371\nTo SWIGGY\nOn 12/08/26\nRef 123456789138\nNot You? Report it to your bank.,debit,upi-hdfc-multiline-001
+upi-hdfc-multiline-001-v2,Sent Rs.774.00\nFrom HDFC Bank A/C XX1508\nTo SWIGGY\nOn 12/08/26\nRef 123456789275\nNot You? Report it to your bank.,debit,upi-hdfc-multiline-001
+upi-hdfc-vpa-002-v1,Rs.637.00 debited from A/c XX4458 on 20-Aug-26 to merchant@upi (UPI Ref No 123456789139),debit,upi-hdfc-vpa-002
+upi-hdfc-vpa-002-v2,Rs.774.00 debited from A/c XX4595 on 20-Aug-26 to merchant@upi (UPI Ref No 123456789276),debit,upi-hdfc-vpa-002
+upi-sbi-currencyless-003-v1,"Dear UPI user A/C X5815 debited by 557.50 on date 12Aug26 trf to COFFEE SHOP Refno 123456789140. If not you, report it to your bank. -SBI",debit,upi-sbi-currencyless-003
+upi-sbi-currencyless-003-v2,"Dear UPI user A/C X5952 debited by 694.50 on date 12Aug26 trf to COFFEE SHOP Refno 123456789277. If not you, report it to your bank. -SBI",debit,upi-sbi-currencyless-003
+upi-sbi-avl-bal-004-v1,"Dear Customer, Your A/C XXXXX910963 has a debit by transfer of Rs 284.50 on 20/08/26. Avl Bal Rs 937.50.-SBI",debit,upi-sbi-avl-bal-004
+upi-sbi-avl-bal-004-v2,"Dear Customer, Your A/C XXXXX911100 has a debit by transfer of Rs 421.50 on 20/08/26. Avl Bal Rs 1074.50.-SBI",debit,upi-sbi-avl-bal-004
+upi-axis-p2m-005-v1,"Debit INR 637.00 A/c no. XX9063 on 12-08-26. Info- UPI/P2M/123456789141/ZOMATO. Avl Bal- INR 5,137.00",debit,upi-axis-p2m-005
+upi-axis-p2m-005-v2,"Debit INR 774.00 A/c no. XX9200 on 12-08-26. Info- UPI/P2M/123456789278/ZOMATO. Avl Bal- INR 5,274.00",debit,upi-axis-p2m-005
+upi-kotak-vpa-006-v1,Sent Rs.387.00 from Kotak Bank AC X2605 to swiggy@ybl on 12-08-26. UPI Ref 123456789142.,debit,upi-kotak-vpa-006
+upi-kotak-vpa-006-v2,Sent Rs.524.00 from Kotak Bank AC X2742 to swiggy@ybl on 12-08-26. UPI Ref 123456789279.,debit,upi-kotak-vpa-006
+upi-federal-vpa-007-v1,Rs 187.00 debited from your A/c using UPI on 03-08-26 16:44:28 to VPA cafe4321@oksbi - UPI Ref No 123456789143 - Federal Bank,debit,upi-federal-vpa-007
+upi-federal-vpa-007-v2,Rs 324.00 debited from your A/c using UPI on 03-08-26 16:44:28 to VPA cafe4321@oksbi - UPI Ref No 123456789280 - Federal Bank,debit,upi-federal-vpa-007
+upi-uco-short-008-v1,A/c XX8497 Debited with Rs. 156.00 on 07-08-2026 by UCO-UPI. Avl Bal Rs.169.98. Report disputes through the bank app.,debit,upi-uco-short-008
+upi-uco-short-008-v2,A/c XX8634 Debited with Rs. 293.00 on 07-08-2026 by UCO-UPI. Avl Bal Rs.306.98. Report disputes through the bank app.,debit,upi-uco-short-008
+upi-union-mobile-bank-009-v1,A/c *9309 Debited for Rs:187.00 on 11-08-2026 19:44:40 by Mob Bk ref no 123456789144 Avl Bal Rs:2007.55. -Union Bank,debit,upi-union-mobile-bank-009
+upi-union-mobile-bank-009-v2,A/c *9446 Debited for Rs:324.00 on 11-08-2026 19:44:40 by Mob Bk ref no 123456789281 Avl Bal Rs:2144.55. -Union Bank,debit,upi-union-mobile-bank-009
+bank-account-deducted-010-v1,An amount of Rs 637 has been deducted from your account ending with 3324 on 12-08-26.,debit,bank-account-deducted-010
+bank-account-deducted-010-v2,An amount of Rs 774 has been deducted from your account ending with 3461 on 12-08-26.,debit,bank-account-deducted-010
+netbanking-hdfc-011-v1,"Thanks for paying Rs.21,797.00 from A/c XXXX1248 to CBDT TAX via HDFC Bank NetBanking. Please contact the bank if this was not you.",debit,netbanking-hdfc-011
+netbanking-hdfc-011-v2,"Thanks for paying Rs.21,934.00 from A/c XXXX1385 to CBDT TAX via HDFC Bank NetBanking. Please contact the bank if this was not you.",debit,netbanking-hdfc-011
+card-hdfc-debit-012-v1,Thank you for using your HDFC Bank Debit Card ending 4458 for INR 886.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012
+card-hdfc-debit-012-v2,Thank you for using your HDFC Bank Debit Card ending 4595 for INR 1023.00 towards SAMPLE MART in Bengaluru at 2026-08-12 18:20:00.,debit,card-hdfc-debit-012
+card-hdfc-credit-013-v1,"INR 2,136.00 spent on HDFC Bank CREDIT Card ending 7925 at AMAZON on 2026-08-12 18:20:00. Avl bal INR 48,138.00, curr o/s INR 13,136.00.",debit,card-hdfc-credit-013
+card-hdfc-credit-013-v2,"INR 2,273.00 spent on HDFC Bank CREDIT Card ending 8062 at AMAZON on 2026-08-12 18:20:00. Avl bal INR 48,275.00, curr o/s INR 13,273.00.",debit,card-hdfc-credit-013
+card-sbi-credit-014-v1,"Rs.3,636.00 spent on your SBI Credit Card ending 1259 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,637.00.",debit,card-sbi-credit-014
+card-sbi-credit-014-v2,"Rs.3,773.00 spent on your SBI Credit Card ending 1396 at FLIPKART on 12-08-26. Your available limit is Rs.1,23,774.00.",debit,card-sbi-credit-014
+card-axis-verb-first-015-v1,"Spent Card no. XX3481 INR 586.00 05-08-26 20:15:32 SWIGGY Avl Lmt INR 55,137. Not you? Report it through the bank app.",debit,card-axis-verb-first-015
+card-axis-verb-first-015-v2,"Spent Card no. XX3618 INR 723.00 05-08-26 20:15:32 SWIGGY Avl Lmt INR 55,274. Not you? Report it through the bank app.",debit,card-axis-verb-first-015
+card-icici-016-v1,"INR 637.00 spent using ICICI Bank Card XX5815 on 06-Aug-26 at Swiggy. Avl Limit: INR 1,50,137.00.",debit,card-icici-016
+card-icici-016-v2,"INR 774.00 spent using ICICI Bank Card XX5952 on 06-Aug-26 at Swiggy. Avl Limit: INR 1,50,274.00.",debit,card-icici-016
+card-generic-spent-017-v1,Rs.637.00 has been spent on your Card XX1371 at BIGBAZAAR.,debit,card-generic-spent-017
+card-generic-spent-017-v2,Rs.774.00 has been spent on your Card XX1508 at BIGBAZAAR.,debit,card-generic-spent-017
+card-rupay-upi-018-v1,Rs.836.00 has been debited from your HDFC Bank RuPay Credit Card XX5703 to grocery@upi on 12-08-26. UPI Ref 123456789145.,debit,card-rupay-upi-018
+card-rupay-upi-018-v2,Rs.973.00 has been debited from your HDFC Bank RuPay Credit Card XX5840 to grocery@upi on 12-08-26. UPI Ref 123456789282.,debit,card-rupay-upi-018
+atm-withdrawal-019-v1,"Rs.2,137 withdrawn from A/c XX1371 at ATM SECTOR 18 on 12-08-26. Avl Bal Rs.8,137.00.",debit,atm-withdrawal-019
+atm-withdrawal-019-v2,"Rs.2,274 withdrawn from A/c XX1508 at ATM SECTOR 18 on 12-08-26. Avl Bal Rs.8,274.00.",debit,atm-withdrawal-019
+imps-debit-020-v1,"Rs.12,137.00 debited from A/c XX1371 via IMPS on 05-08-26 Ref N186212345815 to NAME SURNAME. Avl Bal Rs.8,137.00",debit,imps-debit-020
+imps-debit-020-v2,"Rs.12,274.00 debited from A/c XX1508 via IMPS on 05-08-26 Ref N186212345952 to NAME SURNAME. Avl Bal Rs.8,274.00",debit,imps-debit-020
+wallet-debit-021-v1,Rs.387 debited from Paytm wallet. Available bal Rs.887.,debit,wallet-debit-021
+wallet-debit-021-v2,Rs.524 debited from Paytm wallet. Available bal Rs.1024.,debit,wallet-debit-021
+upi-paid-vpa-022-v1,Rs.557.50 paid to zomato@paytm from A/c XX1371 on 12-08-26. UPI Ref No 123456789146.,debit,upi-paid-vpa-022
+upi-paid-vpa-022-v2,Rs.694.50 paid to zomato@paytm from A/c XX1508 on 12-08-26. UPI Ref No 123456789283.,debit,upi-paid-vpa-022
+upi-app-order-023-v1,Payment Confirmed! Your Swiggy Order #EXAMPLE001 of Rs.493.00 was successfully paid on 26/08/2026 at 10:38 PM. Txn ID: 123456789147.,debit,upi-app-order-023
+upi-app-order-023-v2,Payment Confirmed! Your Swiggy Order #EXAMPLE001 of Rs.630.00 was successfully paid on 26/08/2026 at 10:38 PM. Txn ID: 123456789284.,debit,upi-app-order-023
+upi-decimal-024-v1,₹236.50 debited from A/c XX1371 at CHAI POINT on 12-08-26.,debit,upi-decimal-024
+upi-decimal-024-v2,₹373.50 debited from A/c XX1508 at CHAI POINT on 12-08-26.,debit,upi-decimal-024
+card-annual-fee-025-v1,Your Debit card annual fee of Rs.536.00 has been debited from your account.,debit,card-annual-fee-025
+card-annual-fee-025-v2,Your Debit card annual fee of Rs.673.00 has been debited from your account.,debit,card-annual-fee-025
+upi-credit-026-v1,"Dear SBI UPI User, ur A/c X0566 credited by Rs637 on 04Aug26 by Ref no 123456789148.",credit,upi-credit-026
+upi-credit-026-v2,"Dear SBI UPI User, ur A/c X0703 credited by Rs774 on 04Aug26 by Ref no 123456789285.",credit,upi-credit-026
+upi-credit-vpa-027-v1,HDFC Bank: Rs.138.00 credited to a/c XXXXXX2139 on 23-08-26 by a/c linked to VPA example@fam (UPI Ref No 123456789149).,credit,upi-credit-vpa-027
+upi-credit-vpa-027-v2,HDFC Bank: Rs.275.00 credited to a/c XXXXXX2276 on 23-08-26 by a/c linked to VPA example@fam (UPI Ref No 123456789286).,credit,upi-credit-vpa-027
+salary-neft-credit-028-v1,"Rs.1,50,137.00 credited to A/c XX1371 on 01-08-26 by NEFT Ref N186212345816 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,137.00",credit,salary-neft-credit-028
+salary-neft-credit-028-v2,"Rs.1,50,274.00 credited to A/c XX1508 on 01-08-26 by NEFT Ref N186212345953 (EXAMPLE CORP SALARY). Avl Bal Rs.1,82,274.00",credit,salary-neft-credit-028
+card-payment-credit-029-v1,"Your payment of Rs.1,781.55 has been credited to your SBI Credit Card ending with 5804. Your available limit is Rs.48,492.45.",credit,card-payment-credit-029
+card-payment-credit-029-v2,"Your payment of Rs.1,918.55 has been credited to your SBI Credit Card ending with 5941. Your available limit is Rs.48,629.45.",credit,card-payment-credit-029
+card-refund-030-v1,"Rs.1,436.00 has been refunded to your HDFC Bank Card x1371 by AMAZON.",credit,card-refund-030
+card-refund-030-v2,"Rs.1,573.00 has been refunded to your HDFC Bank Card x1508 by AMAZON.",credit,card-refund-030
+bank-refund-031-v1,Rs.636.00 credited to your A/c XX1371 on 06-08-26 towards refund from AMAZON Ref 123456789150.,credit,bank-refund-031
+bank-refund-031-v2,Rs.773.00 credited to your A/c XX1508 on 06-08-26 towards refund from AMAZON Ref 123456789287.,credit,bank-refund-031
+wallet-topup-033-v1,"Rs.887.00 received in your Paytm wallet from A/c XX1371. Wallet balance Rs.2,137.00.",credit,wallet-topup-033
+wallet-topup-033-v2,"Rs.1024.00 received in your Paytm wallet from A/c XX1508. Wallet balance Rs.2,274.00.",credit,wallet-topup-033
+bank-account-avl-bal-058-v1,"INR 2,537 debited from A/c no. XX3560 on 18-Aug-26 at SAMPLE STORE. Avl Bal- INR 2,480.23.",debit,bank-account-avl-bal-058
+bank-account-avl-bal-058-v2,"INR 2,674 debited from A/c no. XX3697 on 18-Aug-26 at SAMPLE STORE. Avl Bal- INR 2,617.23.",debit,bank-account-avl-bal-058

@@ -1,0 +1,197 @@
+{
+  "fixtures": "tests/sms-fixtures.json",
+  "model": "artifacts/credit-debit/modernbert/model.json",
+  "total_fixtures": 11,
+  "transaction_fixtures": 9,
+  "ignored_fixtures": 2,
+  "direction_metrics": {
+    "accuracy": 0.8888888888888888,
+    "macro_f1": 0.8,
+    "per_class": {
+      "credit": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "debit": {
+        "precision": 0.875,
+        "recall": 1.0,
+        "f1": 0.9333333333333333,
+        "support": 7
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          7
+        ]
+      ]
+    }
+  },
+  "results": [
+    {
+      "id": "debit-with-available-balance",
+      "text": "Rs.1,234.50 debited from A/c XX1234 on 04-Sep-26 at MERCHANT via UPI. Avl Bal Rs.10,000.00. Never share OTP with anyone.",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.08560025946652705,
+        "debit": 0.914399740533473
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "card-spend",
+      "text": "INR 500.00 spent on HDFC Bank Card XX4321 at AMAZON on 04-Sep-26",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.29405741503699545,
+        "debit": 0.7059425849630045
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "upi-pay",
+      "text": "UPI txn of Rs.250 to john@oksbi from HDFC A/c XX1234 on 04/09/2026",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.1785721708951724,
+        "debit": 0.8214278291048276
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "credit-refund",
+      "text": "Rs.5,000.00 credited to A/c XX9876 on 15/08/26. Avl Bal Rs.12,000",
+      "expected_direction": "credit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "credit",
+      "probabilities": {
+        "credit": 0.5230807221724221,
+        "debit": 0.4769192778275779
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "ignore-otp",
+      "text": "Your OTP is 482193 for login. Do not share OTP with anyone.",
+      "expected_direction": null,
+      "expected_ignored": true,
+      "expected_category": "otp",
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.17921058218937702,
+        "debit": 0.820789417810623
+      },
+      "direction_correct": null
+    },
+    {
+      "id": "ignore-promo",
+      "text": "Limited period offer! Apply now for a pre-approved credit card. Click here to download the app.",
+      "expected_direction": null,
+      "expected_ignored": true,
+      "expected_category": "promo",
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.4639119557033907,
+        "debit": 0.5360880442966093
+      },
+      "direction_correct": null
+    },
+    {
+      "id": "hdfc-sender-institution",
+      "text": "Rs.1,234.50 debited from A/c XX1234 on 04-Sep-26 at MERCHANT via UPI. Avl Bal Rs.10,000.00.",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.08678211031539684,
+        "debit": 0.9132178896846032
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "card-with-available-limit",
+      "text": "INR 500.00 spent on HDFC Bank Card XX4321 at AMAZON on 04-Sep-26. Avl Limit Rs.48,200.00",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.47202768695129327,
+        "debit": 0.5279723130487067
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "emi-savings-and-loan-account",
+      "text": "EMI of Rs.12,340.00 for Loan A/c XX7788 has been debited from A/c XX1234 on 05-Sep-26. Avl Bal Rs.5,900.00.",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.1163564143229665,
+        "debit": 0.8836435856770335
+      },
+      "direction_correct": true
+    },
+    {
+      "id": "loan-credit-to-loan-account",
+      "text": "Rs.50,000.00 credited to Loan A/c XX7788 on 01-Sep-26.",
+      "expected_direction": "credit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.4259849309037399,
+        "debit": 0.5740150690962601
+      },
+      "direction_correct": false
+    },
+    {
+      "id": "emi-savings-only-is-bank",
+      "text": "EMI of Rs.8,000.00 has been debited from A/c XX1234 on 05-Sep-26. Avl Bal Rs.10,000.00.",
+      "expected_direction": "debit",
+      "expected_ignored": false,
+      "expected_category": null,
+      "predicted_direction": "debit",
+      "probabilities": {
+        "credit": 0.1100444329732504,
+        "debit": 0.8899555670267496
+      },
+      "direction_correct": true
+    }
+  ],
+  "limitations": [
+    "Direction classification only; entity extraction fields and sender are not evaluated.",
+    "OTP and promotional fixtures are outside the binary classifier scope and excluded from direction metrics.",
+    "Fixtures include similar message templates; accuracy is measured per fixture, not per independent seed.",
+    "Fixture data was not added to training and the saved classifier was not changed."
+  ],
+  "fixtures_sha256": "c55e5b695bbe55f603dffd9657dd84347ebbef40990ce7b042f245a001445e63",
+  "classifier_sha256": "83bb9bb78b0eca6f5cc399d5e35be9dbd10c53c83d3ffcea50ba4efb3a9cf479",
+  "exact_training_text_overlaps": []
+}
