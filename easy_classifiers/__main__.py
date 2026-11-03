@@ -19,7 +19,12 @@ def main():
     prediction = commands.add_parser("predict", help="Load a saved classifier and classify SMS text")
     prediction.add_argument("--model", type=Path, required=True)
     prediction.add_argument("--text", action="append", required=True)
-    for command in [training, prediction]:
+    evaluation = commands.add_parser("evaluate-finee", help="Score the saved classifier on FinEE's test split; keep duplicates")
+    evaluation.add_argument("--model", type=Path, default=Path("artifacts/credit-debit/modernbert/model.json"))
+    evaluation.add_argument("--input", type=Path, help="Local FinEE test JSON/JSONL instead of downloading")
+    evaluation.add_argument("--out", type=Path, default=Path("artifacts/finee"))
+    evaluation.add_argument("--dataset-revision", default="main")
+    for command in [training, prediction, evaluation]:
         command.add_argument("--cache-dir", type=Path, default=Path(".cache"))
         command.add_argument("--offline", action="store_true", help="Use cached/local model files only")
         command.add_argument("--device", default="cpu", help="Encoder device, e.g. cpu or cuda")
@@ -31,7 +36,12 @@ def main():
     try:
         from .pipeline import predict, train
 
-        (train if args.command == "train" else predict)(args)
+        if args.command == "evaluate-finee":
+            from .evaluate import evaluate_finee
+
+            evaluate_finee(args)
+        else:
+            (train if args.command == "train" else predict)(args)
     except (OSError, ValueError, RuntimeError, ImportError, KeyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         if args.command == "train":

@@ -1,0 +1,434 @@
+{
+  "source_sha256": "5403a22572f448312f323078b131713df5ac6b7d8e7e061f511785026ed494f0",
+  "potential_label_conflicts": 84,
+  "check": "Text contains debited and does not contain credited, but annotation.type is credit.",
+  "examples": [
+    {
+      "source_index": 114,
+      "text": "IndusInd Bank: Rs.76,673.36 debited from a/c XX6630 on 08-03-2024 to ganesh96@ybl. UPI Ref:922170250497",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 196,
+      "text": "YES Bank: Rs.83,650.04 debited from A/c XX8992 on 03-02-2025. UPI/rekha34@ibl. Ref: 414276705996",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 240,
+      "text": "Bank of Baroda: INR 75,528.00 debited from A/c XX1430 on 24-Mar-24. UPI to lilu15@ybl. Ref: 848745388775",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 332,
+      "text": "IDFC FIRST Bank: Rs 25661 debited from A/c XX9359 on 28-Mar-24 to sanjay72@paytm. Ref: 469590194416",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 348,
+      "text": "Bank of Baroda: INR 81,072.58 debited from A/c XX4834 on 19-Mar-24. UPI to jeetendra28@ybl. Ref: 299540295060",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 364,
+      "text": "YES Bank: Rs.91713 debited from A/c XX3261 on 16-Jul-25. UPI/sanjay15@okhdfcbank. Ref: 858905990890",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 485,
+      "text": "IDFC FIRST Bank: Rs 13882 debited from A/c XX7834 on 14/08/2024 to rahul25@paytm. Ref: 703719948133",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 581,
+      "text": "PNB: Rs.22,773.36 debited from A/c XX5013 on 31-03-2024 for UPI-sunita59@okhdfcbank. Ref:141307138582",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 695,
+      "text": "Bank of Baroda: INR 40320 debited from A/c XX3414 on 06/01/2026. UPI to ramesh55@paytm. Ref: 351301646607",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 708,
+      "text": "Bank of Baroda: INR 66,828.00 debited from A/c XX9796 on 15-Mar-2025. UPI to lilu60@axl. Ref: 175066476748",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 761,
+      "text": "YES Bank: Rs.63788 debited from A/c XX7079 on 26/11/2024. UPI/rekha12@axl. Ref: 473173849322",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 827,
+      "text": "IDFC FIRST Bank: Rs 22,924.00 debited from A/c XX1642 on 05-Nov-24 to vinod27@paytm. Ref: 585456801882",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1053,
+      "text": "IndusInd Bank: Rs.57,672.96 debited from a/c XX2436 on 19-Jul-25 to balaram96@okicici. UPI Ref:972613191305",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1116,
+      "text": "IndusInd Bank: Rs.3,834.20 debited from a/c XX5027 on 28-09-2024 to lakshmi81@apl. UPI Ref:277478286273",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1269,
+      "text": "Bank of Baroda: INR 14942 debited from A/c XX9533 on 12-04-2024. UPI to arun44@paytm. Ref: 244410983704",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1317,
+      "text": "IDFC FIRST Bank: Rs 73,086.04 debited from A/c XX9000 on 13/08/2024 to rahul93@ybl. Ref: 859617933401",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1318,
+      "text": "IndusInd Bank: Rs.87442 debited from a/c XX1123 on 14-04-25 to omkar91@oksbi. UPI Ref:505089113866",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1326,
+      "text": "Bank of Baroda: INR 10,837.00 debited from A/c XX2515 on 30-06-24. UPI to amit28@paytm. Ref: 540477387989",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1343,
+      "text": "Bank of Baroda: INR 40,739.63 debited from A/c XX9734 on 07-Jun-25. UPI to rekha96@paytm. Ref: 757806271332",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1403,
+      "text": "IDFC FIRST Bank: Rs 73318 debited from A/c XX3919 on 11/02/2024 to geeta73@apl. Ref: 369404547597",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1501,
+      "text": "PNB: Rs.11932 debited from A/c XX8152 on 16-03-24 for UPI-lilu87@ybl. Ref:719994486307",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1530,
+      "text": "IDFC FIRST Bank: Rs 59,316.18 debited from A/c XX4115 on 27-09-2024 to deepak70@oksbi. Ref: 707736665665",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1831,
+      "text": "PNB: Rs.49,471.00 debited from A/c XX3685 on 07/01/2026 for UPI-geeta14@okhdfcbank. Ref:108058268138",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 1992,
+      "text": "PNB: Rs.94,447.00 debited from A/c XX2451 on 15/02/2024 for UPI-rekha53@axl. Ref:644798710372",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2030,
+      "text": "IndusInd Bank: Rs.1118 debited from a/c XX2356 on 24-Oct-25 to muna97@oksbi. UPI Ref:754788909491",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2130,
+      "text": "YES Bank: Rs.33251 debited from A/c XX3097 on 18/08/2025. UPI/kavita89@paytm. Ref: 653545837809",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2209,
+      "text": "Bank of Baroda: INR 55,619.04 debited from A/c XX5803 on 13-Nov-2025. UPI to prakash52@ibl. Ref: 148284664117",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2673,
+      "text": "IndusInd Bank: Rs.52769 debited from a/c XX9239 on 14/03/2025 to amit56@axl. UPI Ref:944255700544",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2700,
+      "text": "IDFC FIRST Bank: Rs 91,858.45 debited from A/c XX4000 on 29/06/2025 to vinod48@okicici. Ref: 561058844533",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2715,
+      "text": "PNB: Rs.86,687.74 debited from A/c XX1554 on 10-Jun-2025 for UPI-ramesh90@ybl. Ref:806207451174",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2766,
+      "text": "YES Bank: Rs.1,090.00 debited from A/c XX2781 on 11/01/2025. UPI/pooja1@okicici. Ref: 779479422354",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 2841,
+      "text": "Bank of Baroda: INR 74422 debited from A/c XX6219 on 31-05-25. UPI to subhashree51@axl. Ref: 562754106437",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3088,
+      "text": "PNB: Rs.7225 debited from A/c XX3876 on 27-Nov-24 for UPI-amit95@axl. Ref:141309095882",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3109,
+      "text": "IndusInd Bank: Rs.31991 debited from a/c XX3209 on 08-02-24 to anjali75@ybl. UPI Ref:593652015067",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3288,
+      "text": "IndusInd Bank: Rs.56421 debited from a/c XX1066 on 13-04-24 to anjali99@axl. UPI Ref:160543021849",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3289,
+      "text": "IndusInd Bank: Rs.21,113.00 debited from a/c XX9493 on 17-04-24 to prakash8@ibl. UPI Ref:327967523876",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3338,
+      "text": "Bank of Baroda: INR 94,442.86 debited from A/c XX6314 on 23-02-24. UPI to rahul30@oksbi. Ref: 957690390586",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3469,
+      "text": "PNB: Rs.58402 debited from A/c XX1829 on 24-09-2025 for UPI-suresh74@okhdfcbank. Ref:695236171789",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3486,
+      "text": "IDFC FIRST Bank: Rs 1792 debited from A/c XX3834 on 27-May-2024 to rekha54@ybl. Ref: 820756450228",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3492,
+      "text": "Bank of Baroda: INR 22989 debited from A/c XX7270 on 12-Mar-2025. UPI to kavita66@okhdfcbank. Ref: 286428432277",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3749,
+      "text": "Bank of Baroda: INR 55,515.00 debited from A/c XX9464 on 26-06-24. UPI to kiran35@apl. Ref: 409348998504",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 3826,
+      "text": "Bank of Baroda: INR 40389 debited from A/c XX1689 on 26-01-2024. UPI to anjali86@okhdfcbank. Ref: 818173573868",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4009,
+      "text": "PNB: Rs.50,075.00 debited from A/c XX7778 on 30/03/2025 for UPI-kiran35@oksbi. Ref:971045245992",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4014,
+      "text": "YES Bank: Rs.51,563.07 debited from A/c XX3267 on 20-06-2024. UPI/anjali1@axl. Ref: 316123854337",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4058,
+      "text": "YES Bank: Rs.79523 debited from A/c XX3915 on 18-11-2025. UPI/ramesh61@okhdfcbank. Ref: 429898371460",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4076,
+      "text": "Bank of Baroda: INR 20715 debited from A/c XX8893 on 24-10-2025. UPI to savita80@okhdfcbank. Ref: 650142808832",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4145,
+      "text": "PNB: Rs.95,729.00 debited from A/c XX9382 on 11-07-2024 for UPI-santosh10@okicici. Ref:541973715151",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4280,
+      "text": "Bank of Baroda: INR 91,481.78 debited from A/c XX9106 on 29-04-24. UPI to arun7@ybl. Ref: 388195100508",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4331,
+      "text": "IDFC FIRST Bank: Rs 13,073.81 debited from A/c XX1781 on 09-05-24 to manoj98@okhdfcbank. Ref: 463562130017",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4358,
+      "text": "IndusInd Bank: Rs.92359 debited from a/c XX2178 on 23-12-2024 to rekha90@oksbi. UPI Ref:722260115285",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4506,
+      "text": "YES Bank: Rs.62,665.00 debited from A/c XX1463 on 19-Sep-24. UPI/ramesh73@okicici. Ref: 121208128317",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4551,
+      "text": "IDFC FIRST Bank: Rs 7018 debited from A/c XX4876 on 05/07/2024 to suresh62@okicici. Ref: 413189771389",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4602,
+      "text": "IDFC FIRST Bank: Rs 53013 debited from A/c XX5278 on 21/10/2025 to lilu87@ibl. Ref: 534210461797",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4763,
+      "text": "YES Bank: Rs.3,639.00 debited from A/c XX8945 on 20-06-24. UPI/kavita69@okhdfcbank. Ref: 228148961989",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4807,
+      "text": "IndusInd Bank: Rs.67257 debited from a/c XX3673 on 19-May-2025 to arup13@oksbi. UPI Ref:210067906865",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 4860,
+      "text": "PNB: Rs.70540 debited from A/c XX1175 on 22-08-25 for UPI-jeetendra25@ybl. Ref:142256841648",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5027,
+      "text": "IndusInd Bank: Rs.11,823.97 debited from a/c XX5440 on 20-04-2024 to manoj7@paytm. UPI Ref:657963525989",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5277,
+      "text": "IDFC FIRST Bank: Rs 31,797.00 debited from A/c XX6115 on 23-03-2024 to manoj34@paytm. Ref: 635680373348",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5287,
+      "text": "IndusInd Bank: Rs.54661 debited from a/c XX3199 on 31-12-24 to balaram31@axl. UPI Ref:200668725599",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5302,
+      "text": "YES Bank: Rs.86,472.70 debited from A/c XX4376 on 10-02-25. UPI/lilu27@ibl. Ref: 134105502901",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5388,
+      "text": "Bank of Baroda: INR 19,831.00 debited from A/c XX2290 on 14-Apr-24. UPI to padma31@paytm. Ref: 890309850300",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5431,
+      "text": "Bank of Baroda: INR 84,543.00 debited from A/c XX9919 on 11-Jun-2024. UPI to lilu92@okicici. Ref: 304036569968",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5549,
+      "text": "YES Bank: Rs.7918 debited from A/c XX4449 on 22/10/2024. UPI/ramesh80@paytm. Ref: 143653248917",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5629,
+      "text": "YES Bank: Rs.2900 debited from A/c XX3188 on 14/04/2025. UPI/arun85@oksbi. Ref: 436178339920",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5660,
+      "text": "IDFC FIRST Bank: Rs 7652 debited from A/c XX1942 on 25-Sep-25 to ashok74@paytm. Ref: 184917169787",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 5943,
+      "text": "YES Bank: Rs.29,670.59 debited from A/c XX9449 on 11-07-2025. UPI/suresh51@paytm. Ref: 498711255956",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6158,
+      "text": "PNB: Rs.71,346.55 debited from A/c XX1289 on 24-Aug-2025 for UPI-vinod53@apl. Ref:227166282792",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6178,
+      "text": "PNB: Rs.74208 debited from A/c XX6148 on 23-12-2025 for UPI-priya12@okicici. Ref:384224366831",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6309,
+      "text": "IDFC FIRST Bank: Rs 78914 debited from A/c XX1907 on 27-Apr-25 to lilu38@oksbi. Ref: 741654047444",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6654,
+      "text": "IndusInd Bank: Rs.11430 debited from a/c XX4529 on 20/01/2025 to deepak15@axl. UPI Ref:954791259379",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6797,
+      "text": "YES Bank: Rs.97500 debited from A/c XX8514 on 10-02-2024. UPI/manoj87@axl. Ref: 539476784887",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6818,
+      "text": "IndusInd Bank: Rs.81570 debited from a/c XX2175 on 18-Oct-2024 to arup69@ibl. UPI Ref:568713225903",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 6943,
+      "text": "PNB: Rs.23,822.00 debited from A/c XX2990 on 26/05/2025 for UPI-ramesh13@axl. Ref:340873320417",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7040,
+      "text": "Bank of Baroda: INR 2,754.00 debited from A/c XX2290 on 20-08-2025. UPI to ganesh96@oksbi. Ref: 594439331635",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7063,
+      "text": "IDFC FIRST Bank: Rs 68,569.00 debited from A/c XX1957 on 30-01-2024 to biswanath30@paytm. Ref: 940456226776",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7214,
+      "text": "PNB: Rs.15,928.00 debited from A/c XX4936 on 24-Dec-2024 for UPI-manoj37@oksbi. Ref:376315890094",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7244,
+      "text": "IndusInd Bank: Rs.61,496.00 debited from a/c XX2683 on 01/11/2025 to meera26@apl. UPI Ref:599283994295",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7256,
+      "text": "IDFC FIRST Bank: Rs 65,346.68 debited from A/c XX1753 on 02-Dec-24 to muna85@okhdfcbank. Ref: 579978874656",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7280,
+      "text": "PNB: Rs.95,589.65 debited from A/c XX6871 on 03-07-25 for UPI-asha24@apl. Ref:601940006140",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7292,
+      "text": "Bank of Baroda: INR 26493 debited from A/c XX2422 on 13-Dec-2025. UPI to anjali45@okhdfcbank. Ref: 442629590484",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7314,
+      "text": "Bank of Baroda: INR 80,778.00 debited from A/c XX9883 on 15/07/2024. UPI to arun38@ibl. Ref: 303509737169",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7349,
+      "text": "IndusInd Bank: Rs.59684 debited from a/c XX7888 on 24-09-25 to ganesh39@axl. UPI Ref:201243929453",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7610,
+      "text": "IDFC FIRST Bank: Rs 93773 debited from A/c XX9781 on 03-Oct-2025 to lilu36@okhdfcbank. Ref: 506965374554",
+      "dataset_label": "credit"
+    },
+    {
+      "source_index": 7622,
+      "text": "PNB: Rs.24953 debited from A/c XX4032 on 27-12-2025 for UPI-balaram31@ybl. Ref:819661661311",
+      "dataset_label": "credit"
+    }
+  ],
+  "labels_changed": false,
+  "rows_removed_from_evaluation": false,
+  "note": "This is a limited wording audit, not a replacement ground truth or a complete label-quality review.",
+  "classifier_sha256": "83bb9bb78b0eca6f5cc399d5e35be9dbd10c53c83d3ffcea50ba4efb3a9cf479",
+  "prediction_counts": {
+    "debit": 84
+  }
+}

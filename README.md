@@ -117,6 +117,52 @@ To try the trained TF-IDF baseline, use its `tfidf/model.json` path instead.
 
 ## Verification
 
+### Evaluate the saved classifier on FinEE
+
+```sh
+.venv/bin/python -m easy_classifiers evaluate-finee
+```
+
+This downloads only the test JSON/JSONL file from
+[`Ranjit0034/finee-dataset`](https://huggingface.co/datasets/Ranjit0034/finee-dataset)
+and evaluates the existing ModernBERT head without retraining or threshold
+tuning. Duplicates and all languages are retained. Rows without a usable
+credit/debit annotation or message text are counted and listed in `skipped.json`.
+Only the SMS/message text is encoded; gold annotations and extraction prompts
+are not passed into the encoder. The published test split has 7,627 examples;
+the report records the actual downloaded and evaluated counts.
+
+Reports go to `artifacts/finee/`: `report.md`, `report.json`, `predictions.csv`,
+`incorrect.csv`, and `skipped.json`. Dataset revision, input checksum, and head
+checksum are recorded. Per-message accuracy, macro-F1, per-class metrics, and
+a confusion matrix are reported. No duplicate-removal checks are performed.
+
+Downloaded inputs and chunked embeddings are cached, so an interrupted run can
+reuse completed encoding chunks. The first download needs terminal network
+access. To evaluate a test file downloaded separately:
+
+```sh
+.venv/bin/python -m easy_classifiers evaluate-finee --input /path/to/test.jsonl --offline
+```
+
+Both documented `input`/`output` records and ChatML `messages` records are
+supported. Unknown instruction wrappers are reported as unscorable rather than
+silently encoding the prompt as SMS text. Use `--model` to select another saved
+head and `--out` to keep reports from separate classifiers.
+
+The completed FinEE evaluation scored 7,619 rows (8 whole bank statements lacked
+a single debit/credit label): accuracy 88.12%, macro-F1 0.8113. Credit recall was
+57.06% and debit recall 97.86%. Duplicates, all languages, and original labels
+were retained. The first run included some extraction instructions in the input;
+the evaluator now strips all eight observed FinEE instruction forms. The original
+80.50% result is preserved in `artifacts/finee-before-prompt-fix/`.
+
+See `artifacts/finee/analysis.md` for language-specific results and the audit of
+84 messages that say "debited" but are annotated as credit. Those labels were
+not changed or excluded from the reported metrics.
+
+### Automated checks
+
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
 ```

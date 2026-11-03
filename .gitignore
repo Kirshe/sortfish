@@ -12,3 +12,11 @@ __pycache__/
 /artifacts/*
 !/artifacts/credit-debit/
 !/artifacts/sms-fixtures/
+!/artifacts/finee/
+/artifacts/finee/*
+!/artifacts/finee/report.json
+!/artifacts/finee/report.md
+!/artifacts/finee/analysis.json
+!/artifacts/finee/analysis.md
+!/artifacts/finee/label-audit.json
+!/artifacts/finee/skipped.json

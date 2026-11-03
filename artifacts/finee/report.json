@@ -1,0 +1,87 @@
+{
+  "source": {
+    "dataset": "Ranjit0034/finee-dataset",
+    "url": "https://huggingface.co/datasets/Ranjit0034/finee-dataset",
+    "split": "test",
+    "revision": "1ba5f56f22ee8fa28bbb77eac367dad9e078d877",
+    "filename": "data/test.jsonl",
+    "sha256": "5403a22572f448312f323078b131713df5ac6b7d8e7e061f511785026ed494f0",
+    "license": "Apache-2.0"
+  },
+  "model": "artifacts/credit-debit/modernbert/model.json",
+  "classifier_sha256": "83bb9bb78b0eca6f5cc399d5e35be9dbd10c53c83d3ffcea50ba4efb3a9cf479",
+  "encoder": {
+    "kind": "modernbert",
+    "model_id": "Alibaba-NLP/gte-modernbert-base",
+    "revision": "e7f32e3c00f91d699e8c43b53106206bcc72bb22",
+    "local_fingerprint": null,
+    "pooling": "cls",
+    "normalize": "l2",
+    "input_prefix": "",
+    "max_tokens": 8192,
+    "dimension": 768,
+    "dtype": "float32",
+    "extraction_version": 1,
+    "software": {
+      "torch": "2.14.0+cpu",
+      "transformers": "5.17.0",
+      "tokenizers": "0.23.2"
+    }
+  },
+  "total_rows": 7627,
+  "evaluated_rows": 7619,
+  "skipped_rows": 8,
+  "skipped_reasons": {
+    "annotation type is not credit or debit": 8
+  },
+  "label_counts": {
+    "debit": 5800,
+    "credit": 1819
+  },
+  "deduplication": false,
+  "language_filter": null,
+  "retrained": false,
+  "metrics": {
+    "accuracy": 0.8812180076125475,
+    "macro_f1": 0.811287620541584,
+    "per_class": {
+      "credit": {
+        "precision": 0.8932874354561101,
+        "recall": 0.5706432105552501,
+        "f1": 0.6964106004696411,
+        "support": 1819
+      },
+      "debit": {
+        "precision": 0.879045996592845,
+        "recall": 0.9786206896551725,
+        "f1": 0.9261646406135269,
+        "support": 5800
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          1038,
+          781
+        ],
+        [
+          124,
+          5676
+        ]
+      ]
+    }
+  },
+  "incorrect_predictions": 905,
+  "input_preprocessing_version": 2,
+  "dataset_audit": {
+    "potential_explicit_label_conflicts": 84,
+    "labels_changed": false,
+    "details": "label-audit.json"
+  }
+}

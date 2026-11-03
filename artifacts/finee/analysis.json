@@ -1,0 +1,159 @@
+{
+  "before_input_fix": {
+    "accuracy": 0.8049612810080063,
+    "macro_f1": 0.6025780084604878,
+    "per_class": {
+      "credit": {
+        "precision": 0.9586776859504132,
+        "recall": 0.19131390874106652,
+        "f1": 0.31897341888175984,
+        "support": 1819
+      },
+      "debit": {
+        "precision": 0.797271223814774,
+        "recall": 0.9974137931034482,
+        "f1": 0.8861825980392157,
+        "support": 5800
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          348,
+          1471
+        ],
+        [
+          15,
+          5785
+        ]
+      ]
+    }
+  },
+  "after_input_fix": {
+    "accuracy": 0.8812180076125475,
+    "macro_f1": 0.811287620541584,
+    "per_class": {
+      "credit": {
+        "precision": 0.8932874354561101,
+        "recall": 0.5706432105552501,
+        "f1": 0.6964106004696411,
+        "support": 1819
+      },
+      "debit": {
+        "precision": 0.879045996592845,
+        "recall": 0.9786206896551725,
+        "f1": 0.9261646406135269,
+        "support": 5800
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "credit",
+        "debit"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          1038,
+          781
+        ],
+        [
+          124,
+          5676
+        ]
+      ]
+    }
+  },
+  "language_breakdown": {
+    "unspecified": {
+      "n": 5073,
+      "correct": 4804,
+      "credit": 1198,
+      "credit_correct": 931,
+      "debit": 3875,
+      "debit_correct": 3873,
+      "accuracy": 0.9469741770155726,
+      "credit_recall": 0.7771285475792988,
+      "debit_recall": 0.9994838709677419
+    },
+    "bn": {
+      "n": 422,
+      "correct": 323,
+      "credit": 99,
+      "credit_correct": 0,
+      "debit": 323,
+      "debit_correct": 323,
+      "accuracy": 0.7654028436018957,
+      "credit_recall": 0.0,
+      "debit_recall": 1.0
+    },
+    "en": {
+      "n": 383,
+      "correct": 339,
+      "credit": 104,
+      "credit_correct": 101,
+      "debit": 279,
+      "debit_correct": 238,
+      "accuracy": 0.8851174934725848,
+      "credit_recall": 0.9711538461538461,
+      "debit_recall": 0.8530465949820788
+    },
+    "ta": {
+      "n": 443,
+      "correct": 344,
+      "credit": 99,
+      "credit_correct": 0,
+      "debit": 344,
+      "debit_correct": 344,
+      "accuracy": 0.7765237020316027,
+      "credit_recall": 0.0,
+      "debit_recall": 1.0
+    },
+    "kn": {
+      "n": 429,
+      "correct": 262,
+      "credit": 113,
+      "credit_correct": 6,
+      "debit": 316,
+      "debit_correct": 256,
+      "accuracy": 0.6107226107226107,
+      "credit_recall": 0.05309734513274336,
+      "debit_recall": 0.810126582278481
+    },
+    "te": {
+      "n": 437,
+      "correct": 334,
+      "credit": 102,
+      "credit_correct": 0,
+      "debit": 335,
+      "debit_correct": 334,
+      "accuracy": 0.7643020594965675,
+      "credit_recall": 0.0,
+      "debit_recall": 0.9970149253731343
+    },
+    "hi": {
+      "n": 432,
+      "correct": 308,
+      "credit": 104,
+      "credit_correct": 0,
+      "debit": 328,
+      "debit_correct": 308,
+      "accuracy": 0.7129629629629629,
+      "credit_recall": 0.0,
+      "debit_recall": 0.9390243902439024
+    }
+  },
+  "potential_explicit_label_conflicts": 84,
+  "labels_changed": false,
+  "deduplication": false,
+  "potential_label_conflict_prediction_counts": {
+    "debit": 84
+  }
+}
