@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-const COLORS = ["#ed7048", "#748f7c", "#9291ba", "#c7a560", "#6b9ca6"];
+const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
 const PHASES = {
   queued: "Waiting for the training worker",
   loading: "Loading the frozen encoder",
@@ -361,128 +361,78 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <button
-          className="brand"
-          onClick={reset}
-          aria-label="Easy Classifiers home"
-        >
-          <span className="brand-icon">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>
-            easy
-            <span className="brand-second">
-              classifiers<span className="brand-period">.</span>
-            </span>
-          </span>
-        </button>
-        <div className="workspace-tag">
-          YOUR LOCAL WORKSPACE <span>01</span>
-        </div>
-        <button className="button dark new-button" onClick={reset}>
-          <Icon name="plus" size={17} /> New classifier
-        </button>
-        <nav aria-label="Main navigation">
-          <button
-            className={`nav-item ${stage !== "library" ? "active" : ""}`}
-            onClick={() => {
-              if (stage === "library") reset();
-            }}
-          >
-            <Icon name="layers" size={18} /> Classifier builder{" "}
-            <span className="nav-dot" />
-          </button>
-          <button
-            className={`nav-item ${stage === "library" ? "active" : ""}`}
-            onClick={() => {
-              navigation.current += 1;
-              setRun(null);
-              setStage("library");
-              setError("");
-            }}
-          >
-            <Icon name="grid" size={18} /> Your classifiers{" "}
-            <span className="nav-count">
-              {
-                workspace.runs.filter((item) => item.status === "succeeded")
-                  .length
-              }
-            </span>
-          </button>
-        </nav>
-        <div className="sidebar-heading">
-          RECENT RUNS{" "}
-          <span>{String(workspace.runs.length).padStart(2, "0")}</span>
-        </div>
-        <div className="recent-list">
-          {workspace.runs.slice(0, 7).map((item) => (
-            <button
-              className={`recent-item ${run?.id === item.id || model?.id === item.id ? "selected" : ""}`}
-              key={item.id}
-              onClick={() => openModel(item)}
-            >
-              <span className={`run-dot ${item.status}`} />
-              <span>{item.name}</span>
-            </button>
-          ))}
-          {workspace.runs.length === 0 && (
-            <p className="empty-recent">
-              Your first classifier
-              <br />
-              starts with a few examples.
-            </p>
-          )}
-        </div>
-        <div className="sidebar-example">
-          <span className="eyebrow">ALREADY TRAINED</span>
-          <button
-            onClick={() =>
-              openModel(
-                workspace.models.find(
-                  (item) => item.features === "modernbert",
-                ) || workspace.models[0],
-              )
-            }
-            disabled={!workspace.models.length}
-          >
-            <Icon name="chat" />
-            <span>
-              Credit & debit SMS<small>Explore the example classifier</small>
-            </span>
-            <Icon name="chevron" size={14} />
-          </button>
-        </div>
-        <div className="runtime">
-          <span className="status-dot" />
-          <div>
-            Runs on your machine<small>Datasets stay in this workspace</small>
-          </div>
-          <Icon name="info" size={15} />
-        </div>
-      </aside>
-
       <div className="main-shell">
         <header className="topbar">
-          <div>
+          <div className="topbar-inner">
+            <button
+              className="brand"
+              onClick={reset}
+              aria-label="Easy Classifiers home"
+            >
+              <span className="brand-icon" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>
+                easy classifiers<span className="brand-period">.</span>
+              </span>
+            </button>
+            <nav aria-label="Main navigation">
+              <button
+                className={`nav-item ${stage !== "library" ? "active" : ""}`}
+                aria-current={stage !== "library" ? "page" : undefined}
+                onClick={() => {
+                  if (stage === "library") reset();
+                }}
+              >
+                Builder
+              </button>
+              <button
+                className={`nav-item ${stage === "library" ? "active" : ""}`}
+                aria-current={stage === "library" ? "page" : undefined}
+                onClick={() => {
+                  navigation.current += 1;
+                  setRun(null);
+                  setStage("library");
+                  setError("");
+                }}
+              >
+                Your classifiers{" "}
+                <span className="nav-count">
+                  {
+                    workspace.runs.filter((item) => item.status === "succeeded")
+                      .length
+                  }
+                </span>
+              </button>
+              <button className="button secondary header-new" onClick={reset}>
+                <Icon name="plus" size={15} /> New classifier
+              </button>
+            </nav>
+            <div className="workspace-identity">
+              <span>
+                <span className="status-dot" /> Personal workspace
+              </span>
+              <span className="avatar" aria-label="Local workspace">
+                EC
+              </span>
+            </div>
+          </div>
+        </header>
+        <main>
+          <div className="workspace-breadcrumb">
             <span>Workspace</span>
-            <Icon name="chevron" size={12} />
+            <span aria-hidden="true">/</span>
             <strong>
               {stage === "library"
                 ? "Your classifiers"
                 : stage === "results"
                   ? model?.name
-                  : "Classifier builder"}
+                  : name || "New classifier"}
             </strong>
           </div>
-          <span className="local-badge">
-            <span className="status-dot" /> LOCAL
-          </span>
-        </header>
-        <main>
           {error && (
             <div className="alert" role="alert">
               <Icon name="info" size={18} />
@@ -494,18 +444,18 @@ function App() {
           )}
           {stage === "library" ? (
             <>
-              <div className="page-heading">
+              <div className="page-heading library-heading">
                 <div>
                   <div className="eyebrow">YOUR WORK, IN ONE PLACE</div>
                   <h1>
-                    Your classifiers<span className="orange">.</span>
+                    Your classifiers<span className="accent">.</span>
                   </h1>
                   <p>
                     Small models, built around the labels that matter to you.
                   </p>
                 </div>
                 <button className="button primary" onClick={reset}>
-                  <Icon name="plus" size={17} /> New classifier
+                  <Icon name="plus" size={17} /> Create a classifier
                 </button>
               </div>
               <div className="library-grid">
@@ -556,40 +506,31 @@ function App() {
                   <div className="eyebrow">
                     {stage === "results"
                       ? "MADE FROM YOUR EXAMPLES"
-                      : "YOUR TEXT. YOUR LABELS."}
+                      : "SMALL DATA. SOMETHING USEFUL."}
                   </div>
                   <h1>
                     {stage === "results" ? (
                       <>
-                        Meet your classifier<span className="orange">.</span>
+                        Meet your classifier<span className="accent">.</span>
                       </>
                     ) : (
                       <>
-                        A little data.
-                        <br className="mobile-break" /> A useful classifier
-                        <span className="orange">.</span>
+                        Teach it your
+                        <br />
+                        kind of text<span className="accent">.</span>
                       </>
                     )}
                   </h1>
                   <p>
                     {stage === "results"
                       ? `${model?.name} · ${featureName(model?.features)} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
-                      : "Turn a small set of labeled texts into a model of your own."}
+                      : "A few labeled examples. A classifier that knows what matters to you."}
                   </p>
                 </div>
-                <div className="hero-mark" aria-hidden="true">
-                  <span>TEXT IN</span>
-                  <div>
-                    <i />
-                    <i />
-                    <i />
-                    <b>
-                      <Icon name="layers" size={27} />
-                    </b>
-                    <em />
-                    <em />
-                  </div>
-                  <span>LABELS OUT</span>
+                <div className="hero-art" aria-hidden="true">
+                  <span>Your texts</span>
+                  <b>→</b>
+                  <span>Your labels</span>
                 </div>
               </div>
               <div className="steps" aria-label="Classifier creation progress">
@@ -615,15 +556,14 @@ function App() {
                       )}
                     </span>
                     {label}
-                    {index !== 2 && <Icon name="chevron" size={14} />}
                   </button>
                 ))}
                 <span className="steps-caption">
                   {stage === "data"
-                    ? "Start with what you know."
+                    ? "Made for your smallest useful dataset."
                     : stage === "train"
-                      ? "The encoder stays frozen."
-                      : "Make it yours."}
+                      ? "Your examples teach the labels."
+                      : "Made from your examples."}
                 </span>
               </div>
 
@@ -632,10 +572,10 @@ function App() {
                   <section className="panel dataset-panel">
                     <div className="panel-heading">
                       <div>
-                        <h2>Your training data</h2>
-                        <p>A few good examples go a long way.</p>
+                        <h2>Your examples, ready to learn from.</h2>
+                        <p>One text and one label for each example.</p>
                       </div>
-                      <span className="section-number">01</span>
+                      <span className="section-tag">CSV</span>
                     </div>
                     <label className="field-label" htmlFor="project-name">
                       CLASSIFIER NAME
@@ -674,22 +614,41 @@ function App() {
                       <span className="upload-icon">
                         <Icon name={dataset ? "file" : "upload"} size={25} />
                       </span>
-                      <strong>
-                        {busy ||
-                          (dataset
-                            ? dataset.filename
-                            : "Drop your dataset here")}
-                      </strong>
-                      <span>
-                        {dataset ? (
-                          "Click to choose a different CSV"
-                        ) : (
-                          <>
-                            or <u>browse files</u> on your computer
-                          </>
+                      <span className="file-content">
+                        <strong>
+                          {busy ||
+                            (dataset
+                              ? dataset.filename
+                              : "Drop your dataset here")}
+                        </strong>
+                        <span>
+                          {dataset ? (
+                            <>
+                              {ready
+                                ? `${dataset.summary.messages} examples · validated`
+                                : "Choose your columns, then validate"}{" "}
+                              <span className="replace-hint">
+                                · click to replace
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              or <u>browse files</u> on your computer
+                            </>
+                          )}
+                        </span>
+                        {!dataset && (
+                          <small>CSV · up to 5 MB · one label per text</small>
                         )}
                       </span>
-                      <small>CSV · up to 5 MB · one label per text</small>
+                      {dataset && ready && (
+                        <span
+                          className="file-check"
+                          aria-label="Dataset validated"
+                        >
+                          <Icon name="check" size={13} />
+                        </span>
+                      )}
                     </button>
                     {dataset && (
                       <>
@@ -744,7 +703,7 @@ function App() {
                           </button>
                         )}
                         <div className="subsection-heading preview-heading">
-                          <h3>Dataset preview</h3>
+                          <h3>A peek at your dataset</h3>
                           <span>
                             First {Math.min(dataset.preview.length, 5)} examples
                           </span>
@@ -824,11 +783,13 @@ function App() {
                     <section className="panel summary-panel">
                       <div className="panel-heading">
                         <h2>
-                          {ready
-                            ? "Dataset overview"
-                            : "A simple starting point"}
+                          {ready ? "Looking good." : "A simple starting point"}
                         </h2>
-                        <Icon name="layers" size={20} />
+                        {ready ? (
+                          <span className="section-tag">VALIDATED</span>
+                        ) : (
+                          <Icon name="layers" size={20} />
+                        )}
                       </div>
                       {ready ? (
                         <>
@@ -847,7 +808,7 @@ function App() {
                             </div>
                           </div>
                           <div className="distribution-title">
-                            LABEL DISTRIBUTION
+                            A LITTLE BALANCE CHECK
                           </div>
                           <div className="distribution">
                             {labels.map((label, i) => (
@@ -928,14 +889,11 @@ function App() {
                       )}
                     </section>
                     <div className="margin-note">
-                      <span>SMALL BY DESIGN</span>
+                      <strong>A small model. Your own categories.</strong>
                       <p>
-                        A frozen text encoder does the heavy lifting. Your
-                        examples teach a small classifier what matters.
+                        The text encoder already understands language. Your
+                        examples teach it which labels to choose.
                       </p>
-                      <span className="note-decoration" aria-hidden="true">
-                        ✳
-                      </span>
                     </div>
                   </aside>
                 </div>
@@ -951,12 +909,12 @@ function App() {
                             ? "Learning your labels"
                             : failed
                               ? "Let’s try that again"
-                              : "Make it a model"}
+                              : "Choose your starting point."}
                         </h2>
                         <p>
                           {training
                             ? "You can leave this view. Your run will continue in the workspace."
-                            : "Choose how your text becomes a set of features."}
+                            : "We’ll take care of selecting the classifier settings."}
                         </p>
                       </div>
                       <span className="section-number">02</span>
@@ -1159,14 +1117,11 @@ function App() {
                       </p>
                     </section>
                     <div className="margin-note">
-                      <span>JUST THE HEAD</span>
+                      <strong>Just the classifier learns.</strong>
                       <p>
-                        The encoder already knows a lot about text. We train
-                        only the final layer that chooses your labels.
+                        The encoder stays frozen. Only the final layer that
+                        chooses your labels is trained.
                       </p>
-                      <span className="note-decoration" aria-hidden="true">
-                        ↗
-                      </span>
                     </div>
                   </aside>
                 </div>
@@ -1231,7 +1186,7 @@ function App() {
                     <section className="panel performance-panel">
                       <div className="panel-heading">
                         <div>
-                          <h2>A closer look</h2>
+                          <h2>How each label performed</h2>
                           <p>How well does each label hold up?</p>
                         </div>
                         <div className="segmented" aria-label="Evaluation unit">
@@ -1359,8 +1314,10 @@ function App() {
                     <section className="panel playground-panel">
                       <div className="panel-heading">
                         <div>
-                          <span className="eyebrow orange">THE FUN PART</span>
-                          <h2>Give it something new.</h2>
+                          <span className="eyebrow accent">
+                            TRY SOMETHING NEW
+                          </span>
+                          <h2>What would it call this?</h2>
                         </div>
                         <Icon name="chat" size={23} />
                       </div>
@@ -1463,10 +1420,11 @@ function App() {
             </>
           )}
           <footer className="page-footer">
-            <span>Built for the labels that matter to you.</span>
             <span>
-              easy classifiers <span className="orange">↗</span>
+              <span className="status-dot" /> Your data stays in your local
+              workspace.
             </span>
+            <span>easy classifiers · Studio</span>
           </footer>
         </main>
       </div>

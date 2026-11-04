@@ -8,7 +8,8 @@ Credit/debit SMS remains the included worked example.
 
 ## Web application
 
-The React interface provides CSV upload and column mapping, label counts and
+The Studio interface uses a spacious layout with horizontal navigation and cobalt
+accents. It provides CSV upload and column mapping, label counts and
 validation, local training with progress, per-label evaluation, a confusion
 matrix, mistakes, single/batch predictions, and model/report downloads. Previous
 runs are saved in the workspace. Both included datasets and the previously

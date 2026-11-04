@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Three directions — Easy Classifiers UI studies</title>
+    <style>
+      :root {
+        font-family: Arial, Helvetica, sans-serif;
+        background: #f5f5f3;
+        color: #2e302e;
+        font-synthesis: none;
+        --line: #dedfda;
+        --muted: #858a80;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #8d9f89;
+        outline-offset: 5px;
+      }
+      .preview-switch {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .container {
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: 0 40px;
+      }
+      .topbar {
+        height: 83px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+      }
+      .wordmark {
+        font-weight: 700;
+        letter-spacing: -0.7px;
+        font-size: 19px;
+      }
+      .wordmark span {
+        color: #919d86;
+      }
+      .topbar > span:last-child {
+        font:
+          9px ui-monospace,
+          SFMono-Regular,
+          monospace;
+        letter-spacing: 1px;
+        color: #8b9284;
+      }
+      .intro {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 40px;
+        padding: 48px 0 33px;
+      }
+      .eyebrow {
+        font:
+          9px ui-monospace,
+          SFMono-Regular,
+          monospace;
+        letter-spacing: 1.8px;
+        color: #8d9684;
+        margin-bottom: 18px;
+      }
+      .intro h1 {
+        font:
+          normal 53px/1.1 Georgia,
+          "Times New Roman",
+          serif;
+        letter-spacing: -2px;
+        margin: 0;
+      }
+      .intro h1 em {
+        color: #77896e;
+        font-weight: 400;
+      }
+      .intro p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: #858e7d;
+        max-width: 345px;
+        margin: 0 0 4px;
+      }
+      .intro strong {
+        color: #65785a;
+        font-weight: 500;
+      }
+      .design-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 21px;
+      }
+      .design-card {
+        background: white;
+        border: 1px solid #e0e3db;
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .thumbnail {
+        height: 226px;
+        padding: 20px 17px;
+        position: relative;
+        overflow: hidden;
+        border-bottom: 1px solid #e5e7df;
+        display: block;
+      }
+      .mini-window {
+        height: 237px;
+        border: 1px solid #d8deeb;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 10px 25px #394e8b10;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .mini-topbar {
+        height: 27px;
+        border-bottom: 1px solid #e5e9f2;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        justify-content: space-between;
+        font-size: 6px;
+        color: #677698;
+      }
+      .mini-brand {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 7px;
+        font-weight: 700;
+        color: #495779;
+      }
+      .mini-brand i {
+        width: 10px;
+        height: 10px;
+        background: #5770d2;
+        display: inline-block;
+        border-radius: 2px;
+      }
+      .mini-body {
+        padding: 17px 16px;
+      }
+      .mini-heading {
+        font-size: 18px;
+        line-height: 1.1;
+        letter-spacing: -0.6px;
+        color: #3b4666;
+        font-weight: 500;
+        margin-bottom: 12px;
+      }
+      .mini-tabs {
+        display: flex;
+        gap: 13px;
+        font-size: 5px;
+        color: #8791a7;
+        border-bottom: 1px solid #e1e5ef;
+        padding: 6px 0;
+        margin-bottom: 12px;
+      }
+      .mini-tabs b {
+        font-weight: 500;
+        color: #526ece;
+      }
+      .mini-columns {
+        display: grid;
+        grid-template-columns: 1.7fr 1fr;
+        gap: 9px;
+      }
+      .mini-form,
+      .mini-summary {
+        border: 1px solid #e4e8f0;
+        border-radius: 4px;
+        padding: 10px;
+      }
+      .mini-caption {
+        font-size: 5px;
+        letter-spacing: 0.4px;
+        color: #909ab0;
+      }
+      .mini-file {
+        margin: 9px 0;
+        border: 1px dashed #c1cdeb;
+        background: #f8faff;
+        padding: 9px 7px;
+        font-size: 5px;
+        color: #7288c2;
+      }
+      .mini-line {
+        height: 3px;
+        background: #e7ebf5;
+        margin-top: 7px;
+        border-radius: 2px;
+      }
+      .mini-line.short {
+        width: 66%;
+      }
+      .mini-metrics {
+        display: flex;
+        gap: 8px;
+        font-size: 12px;
+        color: #7385ba;
+        margin-bottom: 14px;
+      }
+      .mini-bar {
+        height: 3px;
+        background: #e8ecf8;
+        margin-top: 10px;
+      }
+      .mini-bar i {
+        height: 100%;
+        background: #92a3e6;
+        display: block;
+      }
+      .mini-cta {
+        height: 15px;
+        background: #5268d4;
+        border-radius: 2px;
+        margin-top: 16px;
+      }
+      .studio-thumb {
+        background: #edf0fa;
+      }
+      .workbench-thumb {
+        background: #1b2225;
+      }
+      .dark-mini {
+        background: #141b21;
+        border-color: #3c484a;
+        display: grid;
+        grid-template-columns: 51px 1fr;
+        border-radius: 4px;
+      }
+      .mini-sidebar {
+        padding: 14px 7px;
+        background: #192125;
+        border-right: 1px solid #33413f;
+        color: #a5c789;
+        font:
+          6px ui-monospace,
+          monospace;
+      }
+      .mini-sidebar span {
+        font-size: 12px;
+        display: block;
+        margin-bottom: 23px;
+        font-weight: 600;
+        color: #c8e39b;
+      }
+      .mini-sidebar i {
+        display: block;
+        background: #344539;
+        height: 4px;
+        border-radius: 1px;
+        margin-bottom: 13px;
+      }
+      .mini-sidebar i:nth-child(3) {
+        background: #8eaa68;
+      }
+      .mini-dark-main {
+        padding: 13px 10px;
+      }
+      .mini-dark-title {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #c5d7bd;
+        letter-spacing: -0.5px;
+        margin-bottom: 13px;
+      }
+      .mini-dark-nav {
+        font:
+          5px ui-monospace,
+          monospace;
+        color: #769575;
+        padding: 7px 0;
+        border-top: 1px solid #2c3a36;
+        border-bottom: 1px solid #2c3a36;
+        margin-bottom: 10px;
+      }
+      .mini-dark-columns {
+        display: grid;
+        grid-template-columns: 1fr 48px;
+        gap: 7px;
+      }
+      .mini-data-table {
+        border: 1px solid #34423f;
+      }
+      .mini-data-table > div {
+        height: 14px;
+        border-bottom: 1px solid #2a3b35;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 0 6px;
+      }
+      .mini-data-table i {
+        height: 2px;
+        background: #4a6154;
+        width: 65%;
+      }
+      .mini-data-table b {
+        height: 2px;
+        background: #b3d384;
+        flex: 1;
+      }
+      .mini-dark-inspector {
+        border: 1px solid #34443c;
+        padding: 7px 4px;
+        font:
+          10px ui-monospace,
+          monospace;
+        color: #c2dc9f;
+      }
+      .mini-dark-inspector span {
+        font-size: 5px;
+        display: block;
+        color: #77947a;
+        margin: 4px 0 13px;
+      }
+      .mini-dark-inspector i {
+        display: block;
+        background: #accb80;
+        height: 12px;
+        margin-top: 20px;
+      }
+      .notebook-thumb {
+        background: #ebe4d7;
+      }
+      .paper-mini {
+        background: #f9f5eb;
+        border-color: #dcd0b7;
+      }
+      .paper-mini .mini-topbar {
+        border-color: #ded3bd;
+        color: #b29a77;
+      }
+      .paper-mini .mini-brand {
+        font:
+          9px Georgia,
+          serif;
+        color: #967457;
+      }
+      .paper-mini .mini-brand i {
+        background: #bb8162;
+        border-radius: 50%;
+        width: 7px;
+        height: 7px;
+      }
+      .paper-mini .mini-body {
+        padding: 15px 15px;
+      }
+      .paper-mini .mini-heading {
+        font:
+          21px/1.1 Georgia,
+          serif;
+        color: #8e7658;
+        letter-spacing: -0.5px;
+      }
+      .mini-paper-grid {
+        display: grid;
+        grid-template-columns: 28px 1fr 53px;
+        gap: 9px;
+      }
+      .mini-chapters {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        padding-top: 5px;
+      }
+      .mini-chapters span {
+        border: 1px solid #d6c6a8;
+        border-radius: 50%;
+        height: 14px;
+        width: 14px;
+        font:
+          7px Georgia,
+          serif;
+        color: #b4966e;
+        display: grid;
+        place-items: center;
+      }
+      .mini-paper-form {
+        padding: 10px;
+        border: 1px solid #e0d0b2;
+        background: #fffcf5;
+      }
+      .mini-paper-form .mini-caption {
+        color: #a88e65;
+      }
+      .mini-paper-form .mini-file {
+        border-color: #d6c6a8;
+        background: #fcf5e9;
+        color: #b1956d;
+      }
+      .mini-paper-form .mini-line {
+        background: #e6dbc7;
+      }
+      .mini-memo {
+        background: #e7dfc6;
+        transform: rotate(3deg);
+        height: 78px;
+        margin-top: 11px;
+        padding: 9px 6px;
+        color: #a4966e;
+        font:
+          italic 9px Georgia,
+          serif;
+        line-height: 1.5;
+      }
+      .design-info {
+        padding: 23px 23px 20px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+      }
+      .design-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .design-title h2 {
+        font-size: 18px;
+        letter-spacing: -0.6px;
+        margin: 0;
+        font-weight: 550;
+      }
+      .design-title > span {
+        font:
+          9px ui-monospace,
+          monospace;
+        color: #a1aa95;
+      }
+      .design-info .description {
+        font-size: 11px;
+        line-height: 1.9;
+        color: #8b9581;
+        margin: 12px 0 20px;
+        min-height: 62px;
+      }
+      .swatches {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 19px;
+      }
+      .swatches i {
+        height: 11px;
+        width: 11px;
+        border-radius: 50%;
+        border: 1px solid #00000008;
+      }
+      .swatches > span {
+        font:
+          8px ui-monospace,
+          monospace;
+        color: #a0aa94;
+        margin-left: 5px;
+        letter-spacing: 0.5px;
+      }
+      .details {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        margin: 0 0 23px;
+      }
+      .details > div {
+        display: grid;
+        grid-template-columns: 55px 1fr;
+        gap: 13px;
+        font-size: 9px;
+        line-height: 1.7;
+      }
+      .details dt {
+        color: #a3ad98;
+      }
+      .details dd {
+        margin: 0;
+        color: #7e8e6d;
+      }
+      .card-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid #e9ede2;
+        padding-top: 16px;
+        margin-top: auto;
+      }
+      .open-link {
+        font-size: 10px;
+        color: #6d8159;
+        font-weight: 550;
+      }
+      .preview-label {
+        font-size: 9px;
+        color: #9ba98d;
+        cursor: pointer;
+      }
+      .preview-label:hover,
+      .open-link:hover {
+        color: #435d2e;
+      }
+      .preview-section {
+        margin-top: 43px;
+      }
+      .preview-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        margin-bottom: 17px;
+      }
+      .preview-heading h2 {
+        font:
+          26px Georgia,
+          serif;
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      .preview-heading p {
+        font-size: 10px;
+        color: #91a080;
+        margin: 8px 0 0;
+      }
+      .preview-tabs {
+        display: flex;
+        align-items: center;
+        padding: 4px;
+        border: 1px solid #e0e7d8;
+        border-radius: 6px;
+        background: #f0f3eb;
+        gap: 4px;
+      }
+      .preview-tabs label {
+        cursor: pointer;
+        padding: 9px 13px;
+        border-radius: 4px;
+        font-size: 10px;
+        color: #94a484;
+        display: flex;
+        gap: 8px;
+      }
+      .preview-tabs small {
+        font:
+          8px ui-monospace,
+          monospace;
+        color: #acb99d;
+      }
+      .preview-frame {
+        height: 1050px;
+        max-height: 85vh;
+        border: 1px solid #d8dfd0;
+        border-radius: 8px;
+        background: #fff;
+        overflow: hidden;
+        box-shadow: 0 12px 30px #5b71430a;
+      }
+      .preview-frame iframe {
+        display: none;
+        height: 100%;
+        width: 100%;
+        border: 0;
+        background: #fff;
+      }
+      #preview-studio:checked ~ .container #frame-studio,
+      #preview-workbench:checked ~ .container #frame-workbench,
+      #preview-notebook:checked ~ .container #frame-notebook {
+        display: block;
+      }
+      #preview-studio:checked ~ .container label[for="preview-studio"],
+      #preview-workbench:checked ~ .container label[for="preview-workbench"],
+      #preview-notebook:checked ~ .container label[for="preview-notebook"] {
+        color: #5d754a;
+      }
+      #preview-studio:checked
+        ~ .container
+        .preview-tabs
+        label[for="preview-studio"],
+      #preview-workbench:checked
+        ~ .container
+        .preview-tabs
+        label[for="preview-workbench"],
+      #preview-notebook:checked
+        ~ .container
+        .preview-tabs
+        label[for="preview-notebook"] {
+        background: #fff;
+        box-shadow: 0 1px 3px #4c6c2c0d;
+      }
+      #preview-studio:focus-visible ~ .container label[for="preview-studio"],
+      #preview-workbench:focus-visible
+        ~ .container
+        label[for="preview-workbench"],
+      #preview-notebook:focus-visible
+        ~ .container
+        label[for="preview-notebook"] {
+        outline: 2px solid #8d9f89;
+        outline-offset: 3px;
+      }
+      .notes {
+        display: flex;
+        gap: 25px;
+        align-items: flex-start;
+        padding: 21px 2px;
+        color: #9baa8d;
+        font-size: 10px;
+        line-height: 1.9;
+      }
+      .notes strong {
+        font-weight: 500;
+        color: #7b9166;
+        white-space: nowrap;
+      }
+      .footer {
+        border-top: 1px solid var(--line);
+        margin-top: 13px;
+        padding: 22px 0 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 25px;
+        font-size: 9px;
+        color: #a1ad93;
+      }
+      .footer a {
+        color: #7a9065;
+      }
+      @media (max-width: 1050px) {
+        .container {
+          padding: 0 27px;
+        }
+        .intro h1 {
+          font-size: 46px;
+        }
+        .intro p {
+          max-width: 280px;
+          font-size: 11px;
+        }
+        .design-grid {
+          gap: 15px;
+        }
+        .design-info {
+          padding: 20px 17px;
+        }
+        .design-info .description {
+          font-size: 10px;
+          min-height: 76px;
+        }
+        .thumbnail {
+          height: 202px;
+          padding: 16px 12px;
+        }
+        .mini-body {
+          padding: 15px 12px;
+        }
+        .mini-heading {
+          font-size: 16px;
+        }
+        .mini-paper-grid {
+          grid-template-columns: 20px 1fr 44px;
+          gap: 6px;
+        }
+        .mini-memo {
+          padding: 9px 4px;
+          font-size: 8px;
+        }
+        .details > div {
+          grid-template-columns: 45px 1fr;
+          gap: 8px;
+          font-size: 8px;
+        }
+        .mini-sidebar {
+          padding-left: 5px;
+          padding-right: 5px;
+        }
+        .dark-mini {
+          grid-template-columns: 42px 1fr;
+        }
+        .mini-dark-main {
+          padding: 12px 7px;
+        }
+        .mini-dark-title {
+          font-size: 10px;
+        }
+        .mini-dark-columns {
+          grid-template-columns: 1fr 40px;
+          gap: 6px;
+        }
+        .preview-frame {
+          height: 1000px;
+        }
+        .preview-heading h2 {
+          font-size: 24px;
+        }
+        .preview-tabs label {
+          font-size: 9px;
+          padding: 8px 10px;
+        }
+      }
+      @media (max-width: 760px) {
+        .container {
+          padding: 0 23px;
+        }
+        .topbar {
+          height: 70px;
+        }
+        .intro {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 20px;
+          padding: 35px 0 28px;
+        }
+        .intro h1 {
+          font-size: 45px;
+        }
+        .intro p {
+          max-width: 470px;
+          font-size: 12px;
+        }
+        .design-grid {
+          grid-template-columns: 1fr;
+          gap: 24px;
+          max-width: 620px;
+          margin: auto;
+        }
+        .design-card {
+          display: grid;
+          grid-template-columns: 1fr 1.1fr;
+        }
+        .thumbnail {
+          height: 100%;
+          min-height: 295px;
+          padding: 23px 16px;
+          border-bottom: 0;
+          border-right: 1px solid #e2e8d9;
+        }
+        .mini-window {
+          height: 275px;
+        }
+        .mini-body {
+          padding: 21px 12px;
+        }
+        .mini-heading {
+          font-size: 18px;
+        }
+        .mini-columns {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .mini-summary {
+          display: none;
+        }
+        .mini-paper-grid {
+          grid-template-columns: 20px 1fr;
+          gap: 8px;
+        }
+        .mini-memo {
+          display: none;
+        }
+        .mini-sidebar {
+          padding-top: 19px;
+        }
+        .mini-dark-main {
+          padding: 19px 9px;
+        }
+        .mini-dark-title {
+          font-size: 11px;
+          line-height: 1.5;
+        }
+        .mini-dark-columns {
+          grid-template-columns: 1fr;
+        }
+        .mini-dark-inspector {
+          display: none;
+        }
+        .mini-data-table > div {
+          height: 19px;
+        }
+        .design-info {
+          padding: 23px 20px;
+        }
+        .design-info .description {
+          font-size: 11px;
+          min-height: 0;
+          margin: 13px 0 15px;
+        }
+        .details > div {
+          font-size: 9px;
+          grid-template-columns: 44px 1fr;
+        }
+        .swatches {
+          margin-bottom: 17px;
+        }
+        .preview-heading {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 17px;
+        }
+        .preview-tabs {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .preview-tabs label {
+          justify-content: center;
+          flex: 1;
+        }
+        .preview-frame {
+          height: 900px;
+          max-height: 85vh;
+        }
+        .notes {
+          flex-direction: column;
+          gap: 7px;
+          padding: 19px 2px;
+        }
+        .notes strong {
+          font-size: 10px;
+        }
+        .footer {
+          font-size: 8px;
+          line-height: 1.8;
+        }
+      }
+      @media (max-width: 440px) {
+        .container {
+          padding: 0 17px;
+        }
+        .topbar > span:last-child {
+          font-size: 7px;
+          letter-spacing: 0.7px;
+        }
+        .wordmark {
+          font-size: 17px;
+        }
+        .intro .eyebrow {
+          font-size: 8px;
+        }
+        .intro h1 {
+          font-size: 43px;
+        }
+        .intro p {
+          font-size: 11px;
+        }
+        .design-card {
+          grid-template-columns: 1fr;
+        }
+        .thumbnail {
+          height: 211px;
+          min-height: 0;
+          border-right: 0;
+          border-bottom: 1px solid #e1e7d9;
+          padding: 18px 20px;
+        }
+        .mini-window {
+          height: 257px;
+        }
+        .mini-body {
+          padding: 17px 17px;
+        }
+        .mini-columns {
+          grid-template-columns: 1.7fr 1fr;
+        }
+        .mini-summary {
+          display: block;
+        }
+        .mini-paper-grid {
+          grid-template-columns: 25px 1fr 59px;
+        }
+        .mini-memo {
+          display: block;
+        }
+        .mini-dark-columns {
+          grid-template-columns: 1fr 56px;
+        }
+        .mini-dark-inspector {
+          display: block;
+        }
+        .dark-mini {
+          grid-template-columns: 50px 1fr;
+        }
+        .mini-dark-main {
+          padding: 17px 12px;
+        }
+        .mini-dark-title {
+          font-size: 13px;
+        }
+        .mini-data-table > div {
+          height: 15px;
+        }
+        .design-info {
+          padding: 23px;
+        }
+        .design-info .description {
+          font-size: 12px;
+        }
+        .details > div {
+          font-size: 10px;
+          grid-template-columns: 60px 1fr;
+        }
+        .open-link {
+          font-size: 11px;
+        }
+        .preview-label {
+          font-size: 10px;
+        }
+        .preview-heading h2 {
+          font-size: 25px;
+        }
+        .preview-heading p {
+          font-size: 10px;
+          line-height: 1.7;
+        }
+        .preview-tabs label {
+          padding: 9px 7px;
+          font-size: 9px;
+          gap: 5px;
+        }
+        .preview-frame {
+          height: 1000px;
+          max-height: 85vh;
+        }
+        .notes {
+          font-size: 10px;
+        }
+        .footer {
+          align-items: flex-start;
+        }
+        .footer span {
+          max-width: 210px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <input
+      class="preview-switch"
+      type="radio"
+      name="preview"
+      id="preview-studio"
+      aria-label="Preview Studio"
+      checked
+    />
+    <input
+      class="preview-switch"
+      type="radio"
+      name="preview"
+      id="preview-workbench"
+      aria-label="Preview Workbench"
+    />
+    <input
+      class="preview-switch"
+      type="radio"
+      name="preview"
+      id="preview-notebook"
+      aria-label="Preview Notebook"
+    />
+    <div class="container">
+      <header class="topbar">
+        <span class="wordmark">easy classifiers<span>.</span></span
+        ><span>UI STUDIES / 01—03</span>
+      </header>
+      <main>
+        <section class="intro">
+          <div>
+            <div class="eyebrow">ONE TOOL. THREE DIRECTIONS.</div>
+            <h1>Find its<br /><em>kind of workspace.</em></h1>
+          </div>
+          <p>
+            Three standalone interface studies for the same classifier tool.
+            <strong>Same dataset. Same results.</strong> Different layouts,
+            density, and tone. Open a design, or switch between previews below.
+          </p>
+        </section>
+        <section class="design-grid" aria-label="Three alternate UI designs">
+          <article class="design-card">
+            <a
+              class="thumbnail studio-thumb"
+              href="01-studio.html"
+              aria-label="Open Studio design"
+              ><div class="mini-window" aria-hidden="true">
+                <div class="mini-topbar">
+                  <span class="mini-brand"><i></i>easy classifiers.</span
+                  ><span>Personal workspace</span>
+                </div>
+                <div class="mini-body">
+                  <div class="mini-heading">
+                    Teach it your<br />kind of text.
+                  </div>
+                  <div class="mini-tabs">
+                    <b>01 Dataset</b><span>02 Train</span
+                    ><span>03 Results</span>
+                  </div>
+                  <div class="mini-columns">
+                    <div class="mini-form">
+                      <div class="mini-caption">YOUR TRAINING DATA</div>
+                      <div class="mini-file">banking-messages.csv ✓</div>
+                      <div class="mini-line"></div>
+                      <div class="mini-line short"></div>
+                      <div class="mini-line"></div>
+                      <div class="mini-line short"></div>
+                    </div>
+                    <div class="mini-summary">
+                      <div class="mini-metrics">99 <span>2</span></div>
+                      <div class="mini-bar"><i style="width: 21%"></i></div>
+                      <div class="mini-bar"><i style="width: 79%"></i></div>
+                      <div class="mini-cta"></div>
+                    </div>
+                  </div>
+                </div></div
+            ></a>
+            <div class="design-info">
+              <div class="design-title">
+                <h2>Studio</h2>
+                <span>01</span>
+              </div>
+              <p class="description">
+                Spacious, clear, and quietly confident. The workflow takes the
+                lead, with just enough guidance at each step.
+              </p>
+              <div class="swatches">
+                <i style="background: #3a53dc"></i
+                ><i style="background: #adb9e9"></i
+                ><i style="background: #f1f3fc"></i><span>COBALT / CLOUD</span>
+              </div>
+              <dl class="details">
+                <div>
+                  <dt>Layout</dt>
+                  <dd>Wide canvas · horizontal steps</dd>
+                </div>
+                <div>
+                  <dt>Best for</dt>
+                  <dd>A simple, everyday classifier tool</dd>
+                </div>
+                <div>
+                  <dt>Tradeoff</dt>
+                  <dd>More space, less information per screen</dd>
+                </div>
+              </dl>
+              <div class="card-actions">
+                <a class="open-link" href="01-studio.html">Open full design ↗</a
+                ><label class="preview-label" for="preview-studio"
+                  >Preview below ↓</label
+                >
+              </div>
+            </div>
+          </article>
+          <article class="design-card">
+            <a
+              class="thumbnail workbench-thumb"
+              href="02-workbench.html"
+              aria-label="Open Workbench design"
+              ><div class="mini-window dark-mini" aria-hidden="true">
+                <div class="mini-sidebar">
+                  <span>ec</span><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="mini-dark-main">
+                  <div class="mini-dark-title">Credit & debit SMS</div>
+                  <div class="mini-dark-nav">
+                    01 DATASET / 02 TRAIN / 03 RESULTS
+                  </div>
+                  <div class="mini-dark-columns">
+                    <div class="mini-data-table">
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                      <div><i></i><b></b></div>
+                    </div>
+                    <div class="mini-dark-inspector">
+                      99<span>EXAMPLES</span>02<span>LABELS</span><i></i>
+                    </div>
+                  </div>
+                </div></div
+            ></a>
+            <div class="design-info">
+              <div class="design-title">
+                <h2>Workbench</h2>
+                <span>02</span>
+              </div>
+              <p class="description">
+                Compact and focused. A persistent project rail, a large data
+                table, and an inspector keep useful details close.
+              </p>
+              <div class="swatches">
+                <i style="background: #c6ed88"></i
+                ><i style="background: #83bbc8"></i
+                ><i style="background: #171b20"></i><span>LIME / GRAPHITE</span>
+              </div>
+              <dl class="details">
+                <div>
+                  <dt>Layout</dt>
+                  <dd>Project sidebar · table · inspector</dd>
+                </div>
+                <div>
+                  <dt>Best for</dt>
+                  <dd>Repeated experiments and close inspection</dd>
+                </div>
+                <div>
+                  <dt>Tradeoff</dt>
+                  <dd>Denser and more technical at first glance</dd>
+                </div>
+              </dl>
+              <div class="card-actions">
+                <a class="open-link" href="02-workbench.html"
+                  >Open full design ↗</a
+                ><label class="preview-label" for="preview-workbench"
+                  >Preview below ↓</label
+                >
+              </div>
+            </div>
+          </article>
+          <article class="design-card">
+            <a
+              class="thumbnail notebook-thumb"
+              href="03-notebook.html"
+              aria-label="Open Notebook design"
+              ><div class="mini-window paper-mini" aria-hidden="true">
+                <div class="mini-topbar">
+                  <span class="mini-brand"><i></i>easy classifiers</span
+                  ><span>A personal workspace</span>
+                </div>
+                <div class="mini-body">
+                  <div class="mini-heading">
+                    A few examples.<br />A little understanding.
+                  </div>
+                  <div class="mini-paper-grid">
+                    <div class="mini-chapters">
+                      <span>1</span><span>2</span><span>3</span>
+                    </div>
+                    <div class="mini-paper-form">
+                      <div class="mini-caption">FIRST, YOUR EXAMPLES.</div>
+                      <div class="mini-file">banking-messages.csv ✓</div>
+                      <div class="mini-line"></div>
+                      <div class="mini-line short"></div>
+                      <div class="mini-line"></div>
+                      <div class="mini-line short"></div>
+                    </div>
+                    <div class="mini-memo">
+                      A note on<br />examples.<br /><br />Keep a little<br />variety.
+                    </div>
+                  </div>
+                </div>
+              </div></a
+            >
+            <div class="design-info">
+              <div class="design-title">
+                <h2>Notebook</h2>
+                <span>03</span>
+              </div>
+              <p class="description">
+                Warm and guided, like a small field notebook. A paper canvas and
+                margin notes make training feel approachable.
+              </p>
+              <div class="swatches">
+                <i style="background: #b8543d"></i
+                ><i style="background: #acb296"></i
+                ><i style="background: #ece4d5"></i
+                ><span>RUST / PARCHMENT</span>
+              </div>
+              <dl class="details">
+                <div>
+                  <dt>Layout</dt>
+                  <dd>Chapter rail · guided page · margin notes</dd>
+                </div>
+                <div>
+                  <dt>Best for</dt>
+                  <dd>People building their first classifiers</dd>
+                </div>
+                <div>
+                  <dt>Tradeoff</dt>
+                  <dd>More guidance and a more deliberate pace</dd>
+                </div>
+              </dl>
+              <div class="card-actions">
+                <a class="open-link" href="03-notebook.html"
+                  >Open full design ↗</a
+                ><label class="preview-label" for="preview-notebook"
+                  >Preview below ↓</label
+                >
+              </div>
+            </div>
+          </article>
+        </section>
+        <section
+          class="preview-section"
+          aria-label="Interactive HTML design preview"
+        >
+          <div class="preview-heading">
+            <div>
+              <h2>Take a closer look.</h2>
+              <p>
+                Switch designs here, then try the Dataset, Train, and Results
+                views inside.
+              </p>
+            </div>
+            <nav class="preview-tabs" aria-label="Choose design preview">
+              <label for="preview-studio"><small>01</small>Studio</label
+              ><label for="preview-workbench"><small>02</small>Workbench</label
+              ><label for="preview-notebook"><small>03</small>Notebook</label>
+            </nav>
+          </div>
+          <div class="preview-frame">
+            <iframe
+              id="frame-studio"
+              title="Studio design preview"
+              src="01-studio.html"
+              loading="lazy"
+            ></iframe
+            ><iframe
+              id="frame-workbench"
+              title="Workbench design preview"
+              src="02-workbench.html"
+              loading="lazy"
+            ></iframe
+            ><iframe
+              id="frame-notebook"
+              title="Notebook design preview"
+              src="03-notebook.html"
+              loading="lazy"
+            ></iframe>
+          </div>
+        </section>
+        <aside class="notes">
+          <strong>About these studies</strong
+          ><span
+            >Pure HTML with inline CSS. No JavaScript, packages, server, or
+            external assets. Tabs use native radio controls. Dataset previews
+            and predictions are illustrative; the group-level evaluation numbers
+            match the existing SMS example. The working React app remains
+            separate.</span
+          >
+        </aside>
+      </main>
+      <footer class="footer">
+        <span
+          >Open any design directly in your browser. Resize it to compare the
+          mobile layouts.</span
+        ><a href="../README.md">Project notes ↗</a>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -153,6 +153,13 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
   });
   try {
     await waitFor(() => ui.document.querySelector(".drop-zone"));
+    assert.equal(ui.document.querySelector(".sidebar"), null);
+    assert.match(ui.document.querySelector("h1").textContent, /Teach it your/);
+    assert.equal(
+      ui.document.querySelectorAll('.topbar nav[aria-label="Main navigation"]')
+        .length,
+      1,
+    );
     const file = {
       name: "tickets.csv",
       size: 80,
@@ -282,9 +289,15 @@ test("saved classifiers reopen from the library and display escaped label text",
       : savedReport,
   );
   try {
-    await waitFor(() => ui.document.querySelector(".recent-item"));
+    await waitFor(
+      () => ui.document.querySelector(".nav-count")?.textContent === "1",
+    );
     ui.button("Your classifiers").click();
     await waitFor(() => ui.document.querySelector(".model-card"));
+    assert.equal(
+      ui.button("Your classifiers").getAttribute("aria-current"),
+      "page",
+    );
     ui.document.querySelector(".model-card").click();
     await waitFor(() => ui.document.querySelector(".performance-table"));
     assert.ok(

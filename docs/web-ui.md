@@ -1,6 +1,10 @@
 # Local web application
 
-The React/Vite frontend connects to a Python Starlette API, sharing the existing
+The Studio design is the active React/Vite interface: a wide workspace, horizontal
+navigation, cobalt accents, and a contextual summary beside each workflow step.
+The standalone design study is retained in `designs/01-studio.html`.
+
+The frontend connects to a Python Starlette API, sharing the existing
 CSV validation, grouped splits, training, and `Classifier` inference code. The
 server owns one serial training worker in a separate Python process. SQLite
 stores datasets and runs; local files store raw/normalized CSVs and artifacts.

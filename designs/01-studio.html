@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>01 · Studio — Easy Classifiers</title>
+    <style>
+      :root {
+        --blue: #3a53dc;
+        --ink: #222636;
+        --muted: #74798c;
+        --line: #e5e7ee;
+        --paper: #fff;
+        --bg: #f7f8fc;
+        font-family: Arial, Helvetica, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        font-synthesis: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button,
+      .tabs label {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid #a5b3ff;
+        outline-offset: 4px;
+      }
+      .view-toggle {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        overflow: hidden;
+      }
+      .study {
+        padding: 9px 4%;
+        background: #222636;
+        color: #d4d8eb;
+        font-size: 10px;
+        letter-spacing: 0.4px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .study a {
+        color: #fff;
+      }
+      .topbar {
+        height: 89px;
+        padding: 0 5.5%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 750;
+        font-size: 19px;
+        letter-spacing: -0.7px;
+      }
+      .brand-mark {
+        height: 29px;
+        width: 29px;
+        display: grid;
+        grid-template-columns: repeat(2, 9px);
+        gap: 3px;
+        align-content: center;
+        justify-content: center;
+        background: var(--blue);
+        border-radius: 8px;
+      }
+      .brand-mark i {
+        height: 9px;
+        width: 9px;
+        background: #fff;
+        border-radius: 2px;
+      }
+      .brand-mark i:last-child {
+        border-radius: 50%;
+      }
+      .topbar nav {
+        display: flex;
+        align-items: center;
+        gap: 32px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .topbar nav a:first-child {
+        color: var(--ink);
+      }
+      .avatar {
+        border-radius: 50%;
+        height: 33px;
+        width: 33px;
+        background: #e9ecfa;
+        display: grid;
+        place-items: center;
+        color: #5669b8;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .workspace {
+        max-width: 1220px;
+        margin: auto;
+        padding: 35px 38px 0;
+      }
+      .breadcrumb {
+        font-size: 11px;
+        color: #84899b;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .breadcrumb strong {
+        font-weight: 500;
+        color: #565c73;
+      }
+      .hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 30px;
+        margin: 37px 0 30px;
+      }
+      .eyebrow {
+        font-size: 9px;
+        letter-spacing: 1.8px;
+        font-weight: 700;
+        color: #757dac;
+        display: block;
+        margin-bottom: 15px;
+      }
+      h1 {
+        font-size: clamp(34px, 4.2vw, 54px);
+        font-weight: 550;
+        letter-spacing: -2.7px;
+        line-height: 1.11;
+        margin: 0;
+      }
+      .hero p {
+        font-size: 13px;
+        line-height: 1.8;
+        color: var(--muted);
+        margin: 16px 0 0;
+      }
+      .hero-art {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        transform: rotate(-5deg);
+        margin-right: 20px;
+      }
+      .hero-art span {
+        padding: 12px 16px;
+        border: 1px solid #d9dff8;
+        border-radius: 9px;
+        background: #fff;
+        color: #6271c3;
+        font-size: 11px;
+        box-shadow: 0 8px 18px #475bc509;
+      }
+      .hero-art b {
+        color: #b7bfe4;
+        font-weight: 400;
+      }
+      .hero-art span:last-child {
+        background: #eaedff;
+        border-color: #d2d9fb;
+      }
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 36px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 25px;
+      }
+      .tabs label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 19px 1px;
+        font-size: 12px;
+        color: #8c91a3;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+      }
+      .tabs label span {
+        display: grid;
+        place-items: center;
+        height: 21px;
+        width: 21px;
+        border: 1px solid #dfe2eb;
+        border-radius: 50%;
+        font-size: 9px;
+      }
+      .tabs .hint {
+        margin-left: auto;
+        font-size: 10px;
+        color: #9196a7;
+      }
+      .screen {
+        display: none;
+      }
+      #dataset:checked ~ .app .data-screen,
+      #train:checked ~ .app .train-screen,
+      #results:checked ~ .app .results-screen {
+        display: block;
+      }
+      #dataset:checked ~ .app label[for="dataset"],
+      #train:checked ~ .app label[for="train"],
+      #results:checked ~ .app label[for="results"] {
+        color: var(--blue);
+        border-bottom-color: var(--blue);
+      }
+      #dataset:focus-visible ~ .app label[for="dataset"],
+      #train:focus-visible ~ .app label[for="train"],
+      #results:focus-visible ~ .app label[for="results"] {
+        outline: 3px solid #a5b3ff;
+        outline-offset: 3px;
+      }
+      .content-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr);
+        gap: 23px;
+        align-items: start;
+      }
+      .panel {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 28px;
+        box-shadow: 0 3px 8px #252d5c03;
+      }
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 25px;
+      }
+      h2 {
+        font-size: 16px;
+        letter-spacing: -0.4px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .panel-header p {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 7px 0 0;
+      }
+      .tag {
+        padding: 6px 8px;
+        border: 1px solid #dfe5f5;
+        border-radius: 5px;
+        font-size: 8px;
+        letter-spacing: 0.8px;
+        color: #6e80b1;
+        white-space: nowrap;
+      }
+      .field-label {
+        font-size: 9px;
+        font-weight: 700;
+        color: #747b93;
+        letter-spacing: 0.8px;
+        display: block;
+        margin-bottom: 9px;
+      }
+      .name-input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid #dfe3ee;
+        border-radius: 7px;
+        color: #414965;
+        padding: 12px 13px;
+        background: #fff;
+        font-size: 12px;
+      }
+      .upload {
+        margin: 21px 0 25px;
+        padding: 19px;
+        border: 1px dashed #cbd3ef;
+        background: #fafbff;
+        border-radius: 9px;
+        display: flex;
+        gap: 13px;
+        align-items: center;
+      }
+      .file-icon {
+        width: 39px;
+        height: 44px;
+        border: 1px solid #d7dffb;
+        background: #fff;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        color: var(--blue);
+        font-weight: 700;
+      }
+      .upload strong {
+        font-size: 12px;
+        font-weight: 550;
+        display: block;
+      }
+      .upload small {
+        display: block;
+        margin-top: 6px;
+        font-size: 10px;
+        color: #8590ae;
+      }
+      .check {
+        margin-left: auto;
+        height: 22px;
+        width: 22px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #e9f4ec;
+        color: #5b9470;
+        font-size: 11px;
+      }
+      .mapping {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 26px;
+      }
+      .mapping label {
+        font-size: 10px;
+        color: #757f99;
+      }
+      .mapping select {
+        margin-top: 8px;
+        font-size: 11px;
+        padding: 10px;
+      }
+      .section-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 12px;
+      }
+      .section-title h3 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 550;
+      }
+      .section-title span {
+        font-size: 10px;
+        color: #939bad;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 11px;
+      }
+      th {
+        font-size: 8px;
+        letter-spacing: 0.8px;
+        color: #8790a6;
+        font-weight: 500;
+        padding: 13px 0;
+        border-bottom: 1px solid #e9ecf5;
+      }
+      td {
+        padding: 17px 12px 17px 0;
+        border-bottom: 1px solid #f0f2f7;
+        line-height: 1.7;
+        color: #69738b;
+      }
+      tr:last-child td {
+        border: 0;
+      }
+      .text-col {
+        width: 77%;
+      }
+      .chip {
+        display: inline-block;
+        font-size: 9px;
+        border-radius: 5px;
+        padding: 4px 7px;
+        background: #edf0ff;
+        color: #6979c1;
+      }
+      .chip.debit {
+        background: #f2edf8;
+        color: #a08cb5;
+      }
+      .summary .panel-header {
+        margin-bottom: 24px;
+      }
+      .summary h2 {
+        font-size: 14px;
+      }
+      .summary .eyebrow {
+        margin: 24px 0 17px;
+        font-size: 8px;
+      }
+      .stat-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding-bottom: 22px;
+        border-bottom: 1px solid var(--line);
+        gap: 8px;
+      }
+      .stat-row strong {
+        font-size: 28px;
+        letter-spacing: -1px;
+        font-weight: 500;
+        display: block;
+      }
+      .stat-row small {
+        display: block;
+        font-size: 8px;
+        letter-spacing: 0.6px;
+        color: #8e97ae;
+        margin-top: 6px;
+      }
+      .distribution {
+        margin: 18px 0 22px;
+      }
+      .distribution > div {
+        margin-bottom: 18px;
+      }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #66718c;
+        margin-bottom: 9px;
+      }
+      .bar-label b {
+        font-size: 10px;
+        font-weight: 500;
+        color: #909ab0;
+      }
+      .track {
+        height: 5px;
+        background: #f0f2f9;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        background: #6e80db;
+        border-radius: 4px;
+      }
+      .track.purple i {
+        background: #ac9bcf;
+      }
+      .notice {
+        padding: 13px 0 20px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 10px;
+        color: #72917c;
+      }
+      .button {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 18px;
+        border: 1px solid transparent;
+        background: var(--blue);
+        color: #fff;
+        border-radius: 7px;
+        padding: 13px 17px;
+        font-size: 11px;
+        font-weight: 600;
+        min-height: 41px;
+      }
+      .button:hover {
+        background: #2a43c6;
+      }
+      .button.secondary {
+        background: #fff;
+        color: #657295;
+        border-color: #dfe5f1;
+      }
+      .button.secondary:hover {
+        background: #f5f7ff;
+      }
+      .aside-note {
+        margin: 22px 14px;
+        font-size: 11px;
+        line-height: 1.9;
+        color: #969eb3;
+      }
+      .aside-note b {
+        font-weight: 600;
+        color: #7a85a4;
+      }
+      .card-footer {
+        margin-top: 25px;
+        border-top: 1px solid var(--line);
+        padding-top: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        color: #8b94aa;
+      }
+      .card-footer strong {
+        font-weight: 500;
+        color: #657694;
+      }
+      .train-option {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        padding: 20px 16px;
+        border: 1px solid #e3e7f2;
+        border-radius: 9px;
+        margin-bottom: 13px;
+        cursor: pointer;
+      }
+      .train-option:has(input:checked) {
+        background: #f7f8ff;
+        border-color: #aab8ed;
+      }
+      .train-option input {
+        accent-color: var(--blue);
+      }
+      .train-option strong {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 7px;
+      }
+      .train-option small {
+        font-size: 11px;
+        color: #858fa7;
+      }
+      .settings {
+        margin: 25px 0;
+      }
+      .settings summary {
+        font-size: 11px;
+        color: #7b88a3;
+        cursor: pointer;
+      }
+      .settings p {
+        font-size: 11px;
+        line-height: 1.8;
+        color: #808ba4;
+      }
+      .settings input {
+        accent-color: var(--blue);
+      }
+      .recipe {
+        display: grid;
+        gap: 20px;
+        font-size: 11px;
+      }
+      .recipe > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .recipe span {
+        color: #929bb1;
+      }
+      .recipe strong {
+        font-weight: 500;
+        text-align: right;
+        color: #596781;
+      }
+      .result-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 22px;
+        gap: 14px;
+      }
+      .result-top p {
+        font-size: 12px;
+        color: #77927e;
+      }
+      .result-top a {
+        color: var(--blue);
+        font-size: 11px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 17px;
+        margin-bottom: 23px;
+      }
+      .metric {
+        padding: 23px 26px;
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 11px;
+      }
+      .metric span {
+        font-size: 9px;
+        color: #7c87a2;
+        letter-spacing: 0.8px;
+      }
+      .metric strong {
+        display: block;
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -1.2px;
+        margin: 11px 0 7px;
+      }
+      .metric small {
+        color: #929cb2;
+        font-size: 10px;
+      }
+      .performance th:not(:first-child),
+      .performance td:not(:first-child) {
+        text-align: right;
+      }
+      .playground {
+        background: #f3f5ff;
+        border-color: #e2e6f9;
+      }
+      .playground .eyebrow {
+        font-size: 8px;
+        margin-bottom: 10px;
+      }
+      .playground h2 {
+        font-size: 21px;
+        letter-spacing: -0.7px;
+        margin-bottom: 23px;
+      }
+      .playground textarea {
+        line-height: 1.8;
+        resize: vertical;
+        min-height: 112px;
+        font-size: 12px;
+      }
+      .prediction {
+        margin-top: 20px;
+        background: #fff;
+        padding: 17px;
+        border: 1px solid #e2e7fa;
+        border-radius: 8px;
+      }
+      .prediction > div:first-child {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 19px;
+        font-size: 9px;
+        color: #8994ae;
+      }
+      .prediction > div:first-child strong {
+        color: var(--blue);
+        font-size: 12px;
+      }
+      .prediction .bar-label {
+        font-size: 10px;
+        margin-top: 14px;
+      }
+      .fine-print {
+        font-size: 10px;
+        line-height: 1.9;
+        color: #8d99b3;
+        margin: 20px 0 0;
+      }
+      .matrix {
+        margin: 25px 0 0;
+        padding-top: 21px;
+        border-top: 1px solid var(--line);
+      }
+      .matrix summary {
+        font-size: 11px;
+        cursor: pointer;
+        color: #6f7c99;
+      }
+      .matrix table {
+        font-size: 10px;
+        margin-top: 15px;
+      }
+      .matrix td {
+        text-align: center;
+        background: #f7f9fd;
+        padding: 10px;
+        border: 3px solid #fff;
+      }
+      .matrix .correct {
+        background: #e9edff;
+        color: #7384bd;
+      }
+      .footer {
+        margin: 35px 0 0;
+        padding: 22px 0 25px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: #929cb4;
+      }
+      .footer span:last-child {
+        color: #7f8dae;
+      }
+      @media (max-width: 850px) {
+        .workspace {
+          padding: 28px 25px 0;
+        }
+        .topbar {
+          padding: 0 25px;
+          height: 75px;
+        }
+        .hero-art {
+          display: none;
+        }
+        .hero {
+          margin-top: 28px;
+        }
+        .content-grid {
+          grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr);
+          gap: 17px;
+        }
+        .panel {
+          padding: 23px;
+        }
+        .hero h1 {
+          font-size: 42px;
+        }
+        .metrics {
+          gap: 12px;
+        }
+        .metric {
+          padding: 20px;
+        }
+        .tabs {
+          gap: 26px;
+        }
+        .tabs .hint {
+          display: none;
+        }
+      }
+      @media (max-width: 640px) {
+        .study {
+          font-size: 8px;
+          padding: 8px 18px;
+        }
+        .topbar {
+          height: 69px;
+          padding: 0 19px;
+        }
+        .topbar nav {
+          gap: 15px;
+          font-size: 10px;
+        }
+        .topbar nav a:first-child {
+          display: none;
+        }
+        .brand {
+          font-size: 17px;
+        }
+        .workspace {
+          padding: 23px 19px 0;
+        }
+        .hero {
+          margin: 29px 0 22px;
+        }
+        .hero h1 {
+          font-size: 40px;
+          letter-spacing: -2px;
+        }
+        .hero p {
+          font-size: 12px;
+          max-width: 300px;
+        }
+        .tabs {
+          gap: 24px;
+        }
+        .tabs label {
+          font-size: 11px;
+          gap: 7px;
+          padding: 17px 0;
+        }
+        .tabs label span {
+          height: 19px;
+          width: 19px;
+          font-size: 8px;
+        }
+        .content-grid {
+          grid-template-columns: 1fr;
+        }
+        .panel {
+          padding: 23px;
+        }
+        .aside-note {
+          margin: 20px 9px;
+        }
+        .metrics {
+          gap: 8px;
+        }
+        .metric {
+          padding: 16px 11px;
+        }
+        .metric strong {
+          font-size: 26px;
+        }
+        .metric span {
+          font-size: 7px;
+        }
+        .metric small {
+          font-size: 8px;
+          line-height: 1.6;
+          display: block;
+        }
+        .result-top p,
+        .result-top a {
+          font-size: 10px;
+        }
+        .text-col {
+          width: 70%;
+        }
+        td {
+          font-size: 10px;
+        }
+        .footer {
+          font-size: 8px;
+          gap: 20px;
+          line-height: 1.7;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="dataset"
+      aria-label="Show dataset"
+      checked
+    />
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="train"
+      aria-label="Show training settings"
+    />
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="results"
+      aria-label="Show example results"
+    />
+    <div class="app">
+      <div class="study">
+        <span>01 / STUDIO · STATIC HTML CONCEPT · EXAMPLE CONTENT</span
+        ><a href="index.html">Compare all designs ↗</a>
+      </div>
+      <header class="topbar">
+        <a href="01-studio.html" class="brand"
+          ><span class="brand-mark" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i></span
+          >easy classifiers.</a
+        >
+        <nav aria-label="Workspace">
+          <a href="index.html">Design collection</a
+          ><span>Personal workspace</span
+          ><span class="avatar" aria-label="Local workspace">EC</span>
+        </nav>
+      </header>
+      <main class="workspace">
+        <div class="breadcrumb">
+          <span>Workspace</span><span>/</span
+          ><strong>Credit & debit SMS</strong>
+        </div>
+        <div class="hero">
+          <div>
+            <span class="eyebrow">SMALL DATA. SOMETHING USEFUL.</span>
+            <h1>Teach it your<br />kind of text.</h1>
+            <p>
+              A few labeled examples. A classifier that knows what matters to
+              you.
+            </p>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <span>Your texts</span><b>→</b><span>Your labels</span>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="Example workflow">
+          <label for="dataset"><span>01</span>Dataset</label
+          ><label for="train"><span>02</span>Train</label
+          ><label for="results"><span>03</span>Results</label
+          ><span class="hint">Made for your smallest useful dataset.</span>
+        </nav>
+        <section class="screen data-screen" aria-label="Dataset example">
+          <div class="content-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Your examples, ready to learn from.</h2>
+                  <p>One text and one label for each example.</p>
+                </div>
+                <span class="tag">CSV</span>
+              </div>
+              <label class="field-label" for="studio-name"
+                >CLASSIFIER NAME</label
+              ><input
+                class="name-input"
+                id="studio-name"
+                value="Credit & debit SMS"
+              />
+              <div class="upload">
+                <span class="file-icon" aria-hidden="true">CSV</span>
+                <div>
+                  <strong>banking-messages.csv</strong
+                  ><small>99 examples · UTF-8 · validated</small>
+                </div>
+                <span class="check" aria-label="Validated">✓</span>
+              </div>
+              <div class="mapping">
+                <label
+                  >Text column<select>
+                    <option>text</option>
+                  </select></label
+                ><label
+                  >Label column<select>
+                    <option>label</option>
+                  </select></label
+                >
+              </div>
+              <div class="section-title">
+                <h3>A peek at your dataset</h3>
+                <span>4 of 99 examples</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="text-col">TEXT</th>
+                      <th>LABEL</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        Your account XX1234 was credited with ₹2,500 via UPI.
+                      </td>
+                      <td><span class="chip">credit</span></td>
+                    </tr>
+                    <tr>
+                      <td>₹349 debited from A/c XX5678 at a grocery store.</td>
+                      <td><span class="chip debit">debit</span></td>
+                    </tr>
+                    <tr>
+                      <td>Refund of ₹799 received in your account.</td>
+                      <td><span class="chip">credit</span></td>
+                    </tr>
+                    <tr>
+                      <td>Your card was used for a payment of ₹1,200.</td>
+                      <td><span class="chip debit">debit</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="card-footer">
+                <span>Related examples stay in the same group.</span
+                ><strong>33 independent groups</strong>
+              </div>
+            </article>
+            <aside>
+              <section class="panel summary">
+                <div class="panel-header">
+                  <h2>Looking good.</h2>
+                  <span class="tag">VALIDATED</span>
+                </div>
+                <div class="stat-row">
+                  <div><strong>99</strong><small>EXAMPLES</small></div>
+                  <div><strong>2</strong><small>LABELS</small></div>
+                  <div><strong>33</strong><small>GROUPS</small></div>
+                </div>
+                <span class="eyebrow">A LITTLE BALANCE CHECK</span>
+                <div class="distribution">
+                  <div>
+                    <div class="bar-label"><span>credit</span><b>21</b></div>
+                    <div class="track"><i style="width: 21.2%"></i></div>
+                  </div>
+                  <div>
+                    <div class="bar-label"><span>debit</span><b>78</b></div>
+                    <div class="track purple"><i style="width: 78.8%"></i></div>
+                  </div>
+                </div>
+                <div class="notice">✓ Your dataset is ready to train.</div>
+                <label class="button" for="train"
+                  >Continue to training <span>→</span></label
+                >
+              </section>
+              <p class="aside-note">
+                <b>A small model. Your own categories.</b><br />The text encoder
+                already understands language. Your examples teach it which
+                labels to choose.
+              </p>
+            </aside>
+          </div>
+        </section>
+        <section
+          class="screen train-screen"
+          aria-label="Training settings example"
+        >
+          <div class="content-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Choose your starting point.</h2>
+                  <p>We’ll take care of selecting the classifier settings.</p>
+                </div>
+                <span class="tag">STEP 02</span>
+              </div>
+              <label class="train-option"
+                ><input type="radio" name="features" checked /><span
+                  ><strong>ModernBERT</strong
+                  ><small
+                    >Meaningful text embeddings. A good default.</small
+                  ></span
+                ></label
+              ><label class="train-option"
+                ><input type="radio" name="features" /><span
+                  ><strong>TF-IDF</strong
+                  ><small
+                    >A fast word-based baseline for comparison.</small
+                  ></span
+                ></label
+              >
+              <details class="settings">
+                <summary>Advanced settings</summary>
+                <p>
+                  <label
+                    ><input type="checkbox" checked /> Use an already downloaded
+                    encoder</label
+                  >
+                </p>
+                <p>
+                  The holdout and validation split keep related examples
+                  together.
+                </p>
+              </details>
+              <div class="card-footer">
+                <span>Runs locally on your machine.</span
+                ><label class="button" for="results"
+                  >See example results →</label
+                >
+              </div>
+            </article>
+            <aside class="panel summary">
+              <div class="panel-header"><h2>Your training recipe</h2></div>
+              <div class="recipe">
+                <div><span>Training examples</span><strong>75</strong></div>
+                <div><span>Held-out examples</span><strong>24</strong></div>
+                <div><span>Training groups</span><strong>25</strong></div>
+                <div><span>Test groups</span><strong>8</strong></div>
+                <div><span>Labels</span><strong>credit · debit</strong></div>
+              </div>
+              <p class="fine-print">
+                Only the linear classifier trains. Your held-out examples are
+                reserved for evaluation.
+              </p>
+            </aside>
+          </div>
+        </section>
+        <section class="screen results-screen" aria-label="Results example">
+          <div class="result-top">
+            <p>✓ Credit & debit SMS is ready.</p>
+            <a href="index.html">Explore another design ↗</a>
+          </div>
+          <div class="metrics">
+            <div class="metric">
+              <span>GROUP ACCURACY</span><strong>87.5%</strong
+              ><small>7 of 8 test groups correct</small>
+            </div>
+            <div class="metric">
+              <span>MACRO F1</span><strong>0.795</strong
+              ><small>Equal weight for each label</small>
+            </div>
+            <div class="metric">
+              <span>HELD-OUT GROUPS</span><strong>8</strong
+              ><small>24 texts, kept out of training</small>
+            </div>
+          </div>
+          <div class="content-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>How each label performed</h2>
+                  <p>Results on independent held-out groups.</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="performance">
+                  <thead>
+                    <tr>
+                      <th>LABEL</th>
+                      <th>PRECISION</th>
+                      <th>RECALL</th>
+                      <th>F1</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="chip">credit</span></td>
+                      <td>100%</td>
+                      <td>50.0%</td>
+                      <td>0.667</td>
+                    </tr>
+                    <tr>
+                      <td><span class="chip debit">debit</span></td>
+                      <td>85.7%</td>
+                      <td>100%</td>
+                      <td>0.923</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <details class="matrix">
+                <summary>Open the confusion matrix</summary>
+                <table
+                  aria-label="Confusion matrix: actual rows, predicted columns"
+                >
+                  <thead>
+                    <tr>
+                      <th>Actual ↓ / predicted →</th>
+                      <th>credit</th>
+                      <th>debit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th>credit</th>
+                      <td class="correct">1</td>
+                      <td>1</td>
+                    </tr>
+                    <tr>
+                      <th>debit</th>
+                      <td>0</td>
+                      <td class="correct">6</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </details>
+              <p class="fine-print">
+                A small holdout is a useful first check. Try more varied
+                examples before drawing broad conclusions.
+              </p>
+            </article>
+            <aside class="panel playground">
+              <span class="eyebrow">TRY SOMETHING NEW</span>
+              <h2>What would it call this?</h2>
+              <label class="field-label" for="studio-text">EXAMPLE TEXT</label
+              ><textarea id="studio-text" rows="3">
+Your account has been credited with ₹2,500.</textarea>
+              <div class="prediction">
+                <div>
+                  <span>ILLUSTRATIVE PREDICTION</span><strong>credit</strong>
+                </div>
+                <div class="bar-label"><span>credit</span><b>86.4%</b></div>
+                <div class="track"><i style="width: 86.4%"></i></div>
+                <div class="bar-label"><span>debit</span><b>13.6%</b></div>
+                <div class="track purple"><i style="width: 13.6%"></i></div>
+              </div>
+              <p class="fine-print">
+                This is a static design example. No model runs in this page.
+              </p>
+            </aside>
+          </div>
+        </section>
+        <footer class="footer">
+          <span>Your data stays in your local workspace.</span
+          ><span>easy classifiers · Studio / 01</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

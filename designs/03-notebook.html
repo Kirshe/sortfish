@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>03 · Notebook — Easy Classifiers</title>
+    <style>
+      :root {
+        --paper: #f8f5ee;
+        --white: #fffcf7;
+        --ink: #38372e;
+        --muted: #8c887a;
+        --line: #ded8cb;
+        --red: #b8543d;
+        --green: #78866d;
+        --gold: #b38b50;
+        font-family: Arial, Helvetica, sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        font-synthesis: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+      a:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #c07c60;
+        outline-offset: 4px;
+      }
+      .view-toggle {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .study {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 10px 5%;
+        border-bottom: 1px solid #ded5c5;
+        color: #9d8e77;
+        background: #f0eadf;
+        font-size: 9px;
+        letter-spacing: 0.6px;
+      }
+      .study a {
+        color: #9f6953;
+      }
+      .app {
+        max-width: 1180px;
+        margin: auto;
+        padding: 0 43px;
+      }
+      .topbar {
+        height: 97px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #d8d1c3;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font:
+          21px Georgia,
+          serif;
+        letter-spacing: -0.7px;
+      }
+      .brand-symbol {
+        color: var(--red);
+        font-size: 35px;
+        line-height: 1;
+        transform: rotate(-10deg);
+        display: inline-block;
+      }
+      .topbar nav {
+        font-size: 11px;
+        color: #938b7a;
+        display: flex;
+        gap: 23px;
+      }
+      .topbar nav span {
+        font:
+          italic 12px Georgia,
+          serif;
+        color: #aaa28f;
+      }
+      .hero {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 43px 0 39px;
+        gap: 25px;
+      }
+      .eyebrow {
+        font:
+          9px ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+        letter-spacing: 1.5px;
+        color: #9e9787;
+        display: block;
+        margin-bottom: 17px;
+      }
+      .hero h1 {
+        font:
+          normal 54px/1.09 Georgia,
+          "Times New Roman",
+          serif;
+        letter-spacing: -2.1px;
+        margin: 0;
+      }
+      .hero h1 em {
+        font-weight: 400;
+        color: var(--red);
+      }
+      .hero p {
+        font-size: 12px;
+        line-height: 1.9;
+        color: #8a8373;
+        margin: 18px 0 0;
+      }
+      .stamp {
+        width: 95px;
+        height: 95px;
+        border: 1px solid #b7baa7;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 7px;
+        text-align: center;
+        transform: rotate(11deg);
+        color: #999f86;
+        margin-right: 22px;
+        position: relative;
+      }
+      .stamp:after {
+        content: "";
+        position: absolute;
+        inset: 5px;
+        border: 1px dotted #b7baa7;
+        border-radius: 50%;
+      }
+      .stamp span {
+        font:
+          8px ui-monospace,
+          monospace;
+        letter-spacing: 1.5px;
+      }
+      .stamp b {
+        font:
+          italic 20px Georgia,
+          serif;
+        font-weight: 400;
+      }
+      .book {
+        display: grid;
+        grid-template-columns: 136px minmax(0, 1fr);
+        gap: 28px;
+        border-top: 1px solid var(--line);
+        padding-top: 29px;
+      }
+      .chapter-nav {
+        position: relative;
+      }
+      .chapter-nav:before {
+        content: "";
+        position: absolute;
+        top: 19px;
+        left: 15px;
+        bottom: 100px;
+        border-left: 1px dashed #d4cbbc;
+        z-index: 0;
+      }
+      .chapter-nav label {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        margin-bottom: 37px;
+        cursor: pointer;
+        font-size: 11px;
+        color: #aaa18e;
+        z-index: 1;
+        line-height: 1.4;
+      }
+      .chapter-nav .number {
+        display: grid;
+        place-items: center;
+        height: 31px;
+        width: 31px;
+        border: 1px solid #d6d0c2;
+        border-radius: 50%;
+        background: var(--paper);
+        color: #b7ad97;
+        font:
+          10px Georgia,
+          serif;
+        flex-shrink: 0;
+      }
+      .chapter-nav label > span:last-child {
+        padding-top: 3px;
+      }
+      .chapter-nav label small {
+        display: block;
+        font:
+          italic 10px Georgia,
+          serif;
+        color: #b4aa96;
+        margin-top: 6px;
+      }
+      .chapter-nav .tiny-note {
+        font:
+          italic 12px/1.8 Georgia,
+          serif;
+        color: #aaa087;
+        margin: 13px 0 0 10px;
+        max-width: 98px;
+      }
+      .screen {
+        display: none;
+      }
+      #dataset:checked ~ .app .data-screen,
+      #train:checked ~ .app .train-screen,
+      #results:checked ~ .app .results-screen {
+        display: block;
+      }
+      #dataset:checked ~ .app .chapter-nav label[for="dataset"],
+      #train:checked ~ .app .chapter-nav label[for="train"],
+      #results:checked ~ .app .chapter-nav label[for="results"] {
+        color: var(--red);
+      }
+      #dataset:checked ~ .app .chapter-nav label[for="dataset"] .number,
+      #train:checked ~ .app .chapter-nav label[for="train"] .number,
+      #results:checked ~ .app .chapter-nav label[for="results"] .number {
+        border-color: #c49379;
+        background: #f3e6da;
+        color: var(--red);
+      }
+      #dataset:focus-visible ~ .app label[for="dataset"],
+      #train:focus-visible ~ .app label[for="train"],
+      #results:focus-visible ~ .app label[for="results"] {
+        outline: 2px solid #c07c60;
+        outline-offset: 4px;
+      }
+      .page-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 220px;
+        gap: 27px;
+        align-items: start;
+      }
+      .sheet {
+        border: 1px solid #e0d8c8;
+        border-radius: 3px;
+        background: var(--white);
+        padding: 29px 27px;
+        box-shadow:
+          0 5px 0 -3px #f7f3ea,
+          0 5px 0 -2px #e3dbcc;
+      }
+      .chapter-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 13px;
+        margin-bottom: 24px;
+      }
+      .chapter-heading h2 {
+        font:
+          25px Georgia,
+          serif;
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      .chapter-heading > span {
+        font:
+          10px Georgia,
+          serif;
+        color: #b3a58a;
+      }
+      .chapter-heading p {
+        font-size: 11px;
+        color: #9c927e;
+        margin: 11px 0 0;
+        line-height: 1.8;
+      }
+      .field-label {
+        display: block;
+        font:
+          8px ui-monospace,
+          monospace;
+        letter-spacing: 1px;
+        color: #a09176;
+        margin: 0 0 9px;
+      }
+      .name-input {
+        border: 0;
+        border-bottom: 1px solid #dcd2bf;
+        background: transparent;
+        padding: 8px 0 12px;
+        width: 100%;
+        font:
+          19px Georgia,
+          serif;
+        color: #7f715b;
+        border-radius: 0;
+      }
+      .file-card {
+        margin: 25px 0;
+        padding: 17px;
+        border: 1px dashed #c6bba5;
+        background: #faf7f0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .file-symbol {
+        width: 32px;
+        height: 38px;
+        border: 1px solid #cabd9e;
+        display: grid;
+        place-items: center;
+        background: var(--white);
+        font:
+          9px ui-monospace,
+          monospace;
+        color: #ad9773;
+        position: relative;
+      }
+      .file-symbol:after {
+        content: "";
+        position: absolute;
+        right: -1px;
+        top: -1px;
+        width: 8px;
+        height: 8px;
+        background: linear-gradient(45deg, #d4c6a9 50%, #faf7f0 51%);
+      }
+      .file-card strong {
+        font-size: 11px;
+        font-weight: 500;
+        color: #7d7058;
+        display: block;
+      }
+      .file-card small {
+        font-size: 9px;
+        display: block;
+        margin-top: 6px;
+        color: #ab9e84;
+      }
+      .file-check {
+        margin-left: auto;
+        color: #8d9c77;
+        font-size: 14px;
+      }
+      .field-mapping {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 26px;
+      }
+      .field-mapping label {
+        font-size: 9px;
+        color: #a19378;
+      }
+      .field-mapping select {
+        width: 100%;
+        margin-top: 9px;
+        padding: 10px 8px;
+        border: 1px solid #e0d4bd;
+        color: #8d7b5f;
+        background: #fffcf6;
+        border-radius: 2px;
+        font-size: 10px;
+      }
+      .preview-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 12px;
+        gap: 12px;
+      }
+      .preview-title strong {
+        font-size: 11px;
+        font-weight: 500;
+        color: #8d7d5f;
+      }
+      .preview-title span {
+        font:
+          9px Georgia,
+          serif;
+        font-style: italic;
+        color: #b1a080;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+      th {
+        font:
+          8px ui-monospace,
+          monospace;
+        letter-spacing: 0.9px;
+        color: #ac9b7b;
+        padding: 11px 0;
+        border-bottom: 1px solid #e5d8bf;
+      }
+      td {
+        font-size: 10px;
+        color: #938267;
+        padding: 15px 12px 15px 0;
+        border-bottom: 1px solid #eee4d2;
+        line-height: 1.8;
+      }
+      td:first-child {
+        width: 77%;
+      }
+      tr:last-child td {
+        border: 0;
+      }
+      .chip {
+        font:
+          10px Georgia,
+          serif;
+        font-style: italic;
+        color: #8c9d72;
+        background: #eff2e7;
+        padding: 4px 8px;
+        border-radius: 2px;
+        white-space: nowrap;
+      }
+      .chip.debit {
+        color: #bb8b68;
+        background: #f5eadf;
+      }
+      .page-action {
+        border-top: 1px solid #e5d9c2;
+        margin-top: 20px;
+        padding-top: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .page-action small {
+        font:
+          italic 11px Georgia,
+          serif;
+        color: #ac9a79;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        font-size: 10px;
+        padding: 13px 15px;
+        background: var(--red);
+        border: 1px solid var(--red);
+        border-radius: 3px;
+        color: #fff6e8;
+        cursor: pointer;
+        min-height: 39px;
+      }
+      .button:hover {
+        background: #9e452f;
+      }
+      .notes {
+        padding-top: 9px;
+      }
+      .margin-heading {
+        font:
+          italic 19px Georgia,
+          serif;
+        color: #a28d6b;
+        letter-spacing: -0.3px;
+        margin: 0 0 24px;
+      }
+      .tally {
+        display: flex;
+        justify-content: space-between;
+        padding: 16px 0;
+        border-top: 1px solid #ded2ba;
+        color: #a18b64;
+        font-size: 10px;
+        align-items: center;
+      }
+      .tally b {
+        font:
+          24px Georgia,
+          serif;
+        font-weight: 400;
+        color: #857b5c;
+      }
+      .tally:last-of-type {
+        border-bottom: 1px solid #ded2ba;
+      }
+      .memo {
+        position: relative;
+        background: #ede8d4;
+        margin-top: 28px;
+        padding: 22px 18px 30px;
+        transform: rotate(1.5deg);
+        box-shadow: 2px 5px 8px #75644208;
+        color: #9c8f6c;
+      }
+      .memo:after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        width: 17px;
+        height: 17px;
+        background: linear-gradient(135deg, #dbd1ad 50%, var(--paper) 51%);
+      }
+      .memo strong {
+        font:
+          italic 17px Georgia,
+          serif;
+        font-weight: 400;
+        color: #8f855d;
+        display: block;
+        margin-bottom: 13px;
+      }
+      .memo p {
+        font:
+          italic 13px/1.8 Georgia,
+          serif;
+        margin: 0;
+        color: #9e9471;
+      }
+      .memo span {
+        display: block;
+        font-size: 8px;
+        letter-spacing: 0.5px;
+        margin-top: 17px;
+        color: #b2a278;
+      }
+      .label-key {
+        margin-top: 24px;
+        padding: 0 3px;
+        font-size: 10px;
+        color: #a29170;
+      }
+      .label-key > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .label-key span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .label-key i {
+        height: 6px;
+        width: 6px;
+        background: #94a77c;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .label-key .debit-key {
+        background: #c39b77;
+      }
+      .label-key b {
+        font:
+          11px Georgia,
+          serif;
+        font-weight: 400;
+        color: #a6916f;
+      }
+      .recipe {
+        display: grid;
+        gap: 17px;
+        font-size: 10px;
+        color: #a28d69;
+        margin-top: 25px;
+      }
+      .recipe > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .recipe strong {
+        font-weight: 500;
+        color: #8c7956;
+      }
+      .options {
+        display: grid;
+        gap: 13px;
+      }
+      .option {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        cursor: pointer;
+        padding: 19px 15px;
+        border: 1px solid #e0d5bd;
+        border-radius: 3px;
+      }
+      .option:has(input:checked) {
+        border-color: #bd997a;
+        background: #faf2e8;
+      }
+      .option input {
+        accent-color: var(--red);
+        margin-top: 2px;
+      }
+      .option strong {
+        font:
+          18px Georgia,
+          serif;
+        color: #8b7153;
+        font-weight: 400;
+        display: block;
+      }
+      .option small {
+        display: block;
+        font-size: 10px;
+        line-height: 1.9;
+        color: #ac9778;
+        margin-top: 9px;
+      }
+      .flow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font:
+          italic 12px Georgia,
+          serif;
+        color: #aa9874;
+        padding: 28px 3px;
+        margin-top: 7px;
+        border-bottom: 1px solid #e4d6ba;
+      }
+      .flow b {
+        font-weight: 400;
+        color: #c2ad8a;
+      }
+      .settings {
+        margin: 24px 0;
+      }
+      .settings summary {
+        font-size: 10px;
+        color: #a48e69;
+        cursor: pointer;
+      }
+      .settings label {
+        display: flex;
+        gap: 10px;
+        font-size: 10px;
+        line-height: 1.7;
+        color: #9b8968;
+        margin-top: 17px;
+      }
+      .settings input {
+        accent-color: var(--red);
+      }
+      .settings label > input[type="number"] {
+        border: 1px solid #ded0b5;
+        width: 65px;
+        color: #8c7754;
+        background: #fffcf4;
+        padding: 5px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 13px;
+        margin: 8px 0 26px;
+        padding-bottom: 25px;
+        border-bottom: 1px solid #deceb0;
+      }
+      .metric span {
+        font:
+          7px ui-monospace,
+          monospace;
+        color: #aa916b;
+        letter-spacing: 0.6px;
+      }
+      .metric strong {
+        display: block;
+        font:
+          34px Georgia,
+          serif;
+        font-weight: 400;
+        letter-spacing: -1px;
+        color: var(--red);
+        margin: 11px 0 8px;
+      }
+      .metric small {
+        font:
+          italic 10px Georgia,
+          serif;
+        color: #ab956f;
+        line-height: 1.6;
+        display: block;
+      }
+      .performance th:not(:first-child),
+      .performance td:not(:first-child) {
+        text-align: right;
+      }
+      .performance td:first-child {
+        width: auto;
+      }
+      .performance td {
+        font-size: 11px;
+      }
+      .footnote {
+        font:
+          italic 12px/1.9 Georgia,
+          serif;
+        color: #a5906b;
+        margin: 23px 0 0;
+      }
+      .matrix-note {
+        margin-top: 23px;
+        padding-top: 20px;
+        border-top: 1px solid #e3d5b9;
+      }
+      .matrix-note summary {
+        font-size: 10px;
+        color: #9c8660;
+        cursor: pointer;
+      }
+      .matrix-note table {
+        margin-top: 15px;
+      }
+      .matrix-note td {
+        text-align: center;
+        width: auto;
+        font:
+          15px Georgia,
+          serif;
+        background: #f7f0df;
+        padding: 12px 8px;
+        border: 3px solid var(--white);
+      }
+      .matrix-note .correct {
+        background: #edf0e1;
+        color: #9ba97e;
+      }
+      .prediction-note {
+        background: #f3e3d7;
+        padding: 24px 18px;
+        transform: rotate(-1deg);
+        margin-top: 8px;
+        border-top: 3px solid #d2b299;
+      }
+      .prediction-note .eyebrow {
+        font-size: 8px;
+        color: #b09273;
+        margin-bottom: 12px;
+      }
+      .prediction-note h3 {
+        font:
+          21px/1.25 Georgia,
+          serif;
+        margin: 0 0 22px;
+        letter-spacing: -0.5px;
+        color: #aa7a5d;
+        font-weight: 400;
+      }
+      .prediction-note label {
+        font:
+          8px ui-monospace,
+          monospace;
+        letter-spacing: 0.8px;
+        color: #b18f6e;
+        display: block;
+        margin-bottom: 10px;
+      }
+      .prediction-note textarea {
+        width: 100%;
+        border: 0;
+        border-bottom: 1px solid #d9baa0;
+        border-radius: 0;
+        background: transparent;
+        font:
+          italic 14px/1.9 Georgia,
+          serif;
+        color: #a17d5f;
+        resize: vertical;
+        padding: 5px 0;
+      }
+      .prediction-label {
+        margin: 22px 0 17px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 8px;
+        color: #b1906d;
+      }
+      .prediction-label b {
+        font:
+          italic 21px Georgia,
+          serif;
+        font-weight: 400;
+        color: #ad7956;
+      }
+      .score-label {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 9px;
+        color: #b2906c;
+        margin: 15px 0 8px;
+      }
+      .score-label b {
+        font-weight: 400;
+        color: #a78d68;
+      }
+      .score-track {
+        height: 3px;
+        background: #ead3bc;
+      }
+      .score-track i {
+        display: block;
+        height: 100%;
+        background: #b88d68;
+      }
+      .score-track.secondary i {
+        background: #cfb491;
+      }
+      .prediction-note small {
+        font-size: 9px;
+        line-height: 1.9;
+        color: #b2997b;
+        display: block;
+        margin-top: 21px;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        align-items: center;
+        border-top: 1px solid var(--line);
+        margin-top: 45px;
+        padding: 22px 0 29px;
+        font-size: 9px;
+        color: #aaa087;
+      }
+      .footer span:last-child {
+        font:
+          italic 12px Georgia,
+          serif;
+        color: #a38b66;
+      }
+      @media (max-width: 1000px) {
+        .app {
+          padding: 0 30px;
+        }
+        .book {
+          grid-template-columns: 105px minmax(0, 1fr);
+          gap: 18px;
+        }
+        .page-grid {
+          grid-template-columns: minmax(0, 1fr) 190px;
+          gap: 20px;
+        }
+        .sheet {
+          padding: 25px 22px;
+        }
+        .chapter-nav label {
+          font-size: 10px;
+          gap: 8px;
+        }
+        .chapter-nav label small {
+          font-size: 9px;
+        }
+        .hero h1 {
+          font-size: 49px;
+        }
+        .metric strong {
+          font-size: 29px;
+        }
+        .page-action {
+          flex-wrap: wrap;
+        }
+        .page-action .button {
+          margin-left: auto;
+        }
+      }
+      @media (max-width: 800px) {
+        .app {
+          padding: 0 25px;
+        }
+        .topbar {
+          height: 80px;
+        }
+        .hero {
+          margin: 35px 0 30px;
+        }
+        .stamp {
+          margin-right: 7px;
+          width: 83px;
+          height: 83px;
+        }
+        .hero h1 {
+          font-size: 44px;
+        }
+        .book {
+          grid-template-columns: 1fr;
+          padding-top: 21px;
+          gap: 24px;
+        }
+        .chapter-nav {
+          display: flex;
+          align-items: flex-start;
+          gap: 30px;
+          border-bottom: 1px solid var(--line);
+          padding-bottom: 21px;
+        }
+        .chapter-nav:before,
+        .chapter-nav .tiny-note {
+          display: none;
+        }
+        .chapter-nav label {
+          margin: 0;
+          font-size: 11px;
+        }
+        .chapter-nav .number {
+          height: 29px;
+          width: 29px;
+        }
+        .chapter-nav label small {
+          font-size: 10px;
+        }
+        .page-grid {
+          grid-template-columns: minmax(0, 1fr) 205px;
+          gap: 23px;
+        }
+      }
+      @media (max-width: 600px) {
+        .study {
+          font-size: 7px;
+          padding: 9px 17px;
+          line-height: 1.6;
+        }
+        .app {
+          padding: 0 19px;
+        }
+        .topbar {
+          height: 75px;
+        }
+        .brand {
+          font-size: 19px;
+          gap: 7px;
+        }
+        .brand-symbol {
+          font-size: 31px;
+        }
+        .topbar nav {
+          gap: 11px;
+          font-size: 10px;
+        }
+        .topbar nav span {
+          display: none;
+        }
+        .hero {
+          margin: 30px 0 27px;
+        }
+        .hero h1 {
+          font-size: 42px;
+          letter-spacing: -1.7px;
+        }
+        .hero .eyebrow {
+          font-size: 8px;
+          margin-bottom: 15px;
+        }
+        .hero p {
+          font-size: 11px;
+          max-width: 290px;
+        }
+        .stamp {
+          display: none;
+        }
+        .chapter-nav {
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .chapter-nav label {
+          gap: 7px;
+          font-size: 10px;
+        }
+        .chapter-nav label small {
+          font-size: 8px;
+        }
+        .chapter-nav .number {
+          height: 26px;
+          width: 26px;
+          font-size: 9px;
+        }
+        .page-grid {
+          grid-template-columns: 1fr;
+          gap: 25px;
+        }
+        .sheet {
+          padding: 26px 21px;
+        }
+        .chapter-heading h2 {
+          font-size: 25px;
+        }
+        .chapter-heading p {
+          font-size: 11px;
+        }
+        .file-card {
+          padding: 15px 13px;
+        }
+        .file-card strong {
+          font-size: 10px;
+        }
+        .file-card small {
+          font-size: 9px;
+        }
+        .field-mapping {
+          gap: 15px;
+        }
+        .page-action {
+          flex-wrap: nowrap;
+        }
+        .page-action small {
+          font-size: 10px;
+          max-width: 105px;
+          line-height: 1.7;
+        }
+        .page-action .button {
+          font-size: 9px;
+          padding: 13px 12px;
+          gap: 10px;
+        }
+        .notes {
+          padding: 4px 6px;
+        }
+        .notes:has(.tally) {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 28px;
+        }
+        .notes:has(.tally) .margin-heading,
+        .notes:has(.tally) .memo {
+          grid-column: 1/-1;
+        }
+        .notes:has(.tally) .margin-heading {
+          margin-bottom: 19px;
+        }
+        .tally {
+          padding: 12px 0;
+        }
+        .memo {
+          margin-top: 20px;
+          padding: 24px;
+        }
+        .memo p {
+          font-size: 14px;
+        }
+        .memo strong {
+          font-size: 19px;
+        }
+        .label-key {
+          margin-top: 21px;
+        }
+        .metrics {
+          gap: 12px;
+        }
+        .metric strong {
+          font-size: 31px;
+        }
+        .metric span {
+          font-size: 7px;
+        }
+        .metric small {
+          font-size: 9px;
+        }
+        .prediction-note {
+          padding: 28px 22px;
+        }
+        .prediction-note h3 {
+          font-size: 26px;
+        }
+        .prediction-note textarea {
+          font-size: 17px;
+        }
+        .prediction-note small {
+          font-size: 10px;
+        }
+        .footer {
+          margin-top: 32px;
+          font-size: 8px;
+          line-height: 1.8;
+        }
+        .footer span:last-child {
+          font-size: 10px;
+        }
+        .performance th {
+          font-size: 7px;
+        }
+        .performance td {
+          font-size: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="study">
+      <span>03 / NOTEBOOK · STATIC HTML CONCEPT · EXAMPLE CONTENT</span
+      ><a href="index.html">Compare the designs ↗</a>
+    </div>
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="dataset"
+      aria-label="Show dataset"
+      checked
+    />
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="train"
+      aria-label="Show training settings"
+    />
+    <input
+      class="view-toggle"
+      type="radio"
+      name="view"
+      id="results"
+      aria-label="Show example results"
+    />
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href="03-notebook.html"
+          ><span class="brand-symbol" aria-hidden="true">✳</span>easy
+          classifiers</a
+        >
+        <nav aria-label="Design collection">
+          <span>A personal workspace</span
+          ><a href="index.html">All designs ↗</a>
+        </nav>
+      </header>
+      <main>
+        <div class="hero">
+          <div>
+            <span class="eyebrow">A FIELD GUIDE TO YOUR NEXT CLASSIFIER</span>
+            <h1>A few examples.<br />A little <em>understanding.</em></h1>
+            <p>
+              Start with the words you know. Give them labels.<br />Make
+              something useful from a small dataset.
+            </p>
+          </div>
+          <div class="stamp" aria-hidden="true">
+            <span>SMALL DATA</span><b>made useful</b><span>YOUR LABELS</span>
+          </div>
+        </div>
+        <div class="book">
+          <nav class="chapter-nav" aria-label="Example workflow">
+            <label for="dataset"
+              ><span class="number">1</span
+              ><span>Examples<small>Start here</small></span></label
+            ><label for="train"
+              ><span class="number">2</span
+              ><span>Training<small>Make a model</small></span></label
+            ><label for="results"
+              ><span class="number">3</span
+              ><span>Results<small>Try it out</small></span></label
+            >
+            <p class="tiny-note">A small beginning is still a beginning.</p>
+          </nav>
+          <section class="screen data-screen" aria-label="Dataset example">
+            <div class="page-grid">
+              <article class="sheet">
+                <div class="chapter-heading">
+                  <div>
+                    <h2>First, your examples.</h2>
+                    <p>One text, one label. That’s all you need to begin.</p>
+                  </div>
+                  <span>01.</span>
+                </div>
+                <label class="field-label" for="notebook-name"
+                  >WHAT SHALL WE CALL IT?</label
+                ><input
+                  id="notebook-name"
+                  class="name-input"
+                  value="Credit & debit SMS"
+                />
+                <div class="file-card">
+                  <span class="file-symbol" aria-hidden="true">CSV</span>
+                  <div>
+                    <strong>banking-messages.csv</strong
+                    ><small>99 texts, with a label for each.</small>
+                  </div>
+                  <span class="file-check" aria-label="Validated">✓</span>
+                </div>
+                <div class="field-mapping">
+                  <label
+                    >Where are the texts?<select>
+                      <option>text</option>
+                    </select></label
+                  ><label
+                    >And their labels?<select>
+                      <option>label</option>
+                    </select></label
+                  >
+                </div>
+                <div class="preview-title">
+                  <strong>A little look inside</strong><span>4 examples</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>THE TEXT</th>
+                        <th>ITS LABEL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          Your account XX1234 was credited with ₹2,500 via UPI.
+                        </td>
+                        <td><span class="chip">credit</span></td>
+                      </tr>
+                      <tr>
+                        <td>
+                          ₹349 debited from A/c XX5678 at a grocery store.
+                        </td>
+                        <td><span class="chip debit">debit</span></td>
+                      </tr>
+                      <tr>
+                        <td>Refund of ₹799 received in your account.</td>
+                        <td><span class="chip">credit</span></td>
+                      </tr>
+                      <tr>
+                        <td>Your card was used for a payment of ₹1,200.</td>
+                        <td><span class="chip debit">debit</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="page-action">
+                  <small>All checked. You’re ready.</small
+                  ><label class="button" for="train"
+                    >Next: make a model <span>↗</span></label
+                  >
+                </div>
+              </article>
+              <aside class="notes">
+                <h3 class="margin-heading">In the margins</h3>
+                <div class="tally"><span>Examples</span><b>99</b></div>
+                <div class="tally"><span>Labels</span><b>2</b></div>
+                <div class="tally">
+                  <span>Independent groups</span><b>33</b>
+                </div>
+                <div class="label-key">
+                  <div>
+                    <span><i></i>credit</span><b>21</b>
+                  </div>
+                  <div>
+                    <span><i class="debit-key"></i>debit</span><b>78</b>
+                  </div>
+                </div>
+                <div class="memo">
+                  <strong>A note on examples</strong>
+                  <p>
+                    Keep similar messages in the same group. A model should be
+                    tested on something it hasn’t already learned.
+                  </p>
+                  <span>LESS COPYING. MORE VARIETY.</span>
+                </div>
+              </aside>
+            </div>
+          </section>
+          <section
+            class="screen train-screen"
+            aria-label="Training settings example"
+          >
+            <div class="page-grid">
+              <article class="sheet">
+                <div class="chapter-heading">
+                  <div>
+                    <h2>A model, from your words.</h2>
+                    <p>
+                      The encoder understands text. Your examples teach the
+                      labels.
+                    </p>
+                  </div>
+                  <span>02.</span>
+                </div>
+                <div class="options">
+                  <label class="option"
+                    ><input type="radio" name="features" checked /><span
+                      ><strong>ModernBERT</strong
+                      ><small
+                        >A frozen text encoder, followed by a small classifier.
+                        A useful place to start.</small
+                      ></span
+                    ></label
+                  ><label class="option"
+                    ><input type="radio" name="features" /><span
+                      ><strong>TF-IDF</strong
+                      ><small
+                        >A simple word-based approach. Quick to train, and
+                        useful for comparison.</small
+                      ></span
+                    ></label
+                  >
+                </div>
+                <div class="flow">
+                  <span>99 examples</span><b>→</b><span>A little training</span
+                  ><b>→</b><span>2 labels</span>
+                </div>
+                <details class="settings">
+                  <summary>A few optional settings</summary>
+                  <label
+                    ><input type="checkbox" checked /> Use an already downloaded
+                    encoder</label
+                  ><label
+                    >Random seed <input type="number" value="42" min="0"
+                  /></label>
+                </details>
+                <div class="page-action">
+                  <small>The encoder stays as it is.</small
+                  ><label class="button" for="results"
+                    >See example results <span>↗</span></label
+                  >
+                </div>
+              </article>
+              <aside class="notes">
+                <h3 class="margin-heading">Set a few aside.</h3>
+                <div class="recipe">
+                  <div><span>Texts for training</span><strong>75</strong></div>
+                  <div><span>Texts for testing</span><strong>24</strong></div>
+                  <div><span>Test groups</span><strong>8</strong></div>
+                </div>
+                <div class="memo">
+                  <strong>A fair little test</strong>
+                  <p>
+                    Some examples are held back. After training, they help us
+                    see how the classifier handles unfamiliar text.
+                  </p>
+                  <span>KEEP THE TEST SET UNSEEN.</span>
+                </div>
+              </aside>
+            </div>
+          </section>
+          <section class="screen results-screen" aria-label="Results example">
+            <div class="page-grid">
+              <article class="sheet">
+                <div class="chapter-heading">
+                  <div>
+                    <h2>Something to work with.</h2>
+                    <p>Credit & debit SMS · ModernBERT · 2 labels</p>
+                  </div>
+                  <span>03.</span>
+                </div>
+                <div class="metrics">
+                  <div class="metric">
+                    <span>ACCURACY</span><strong>87.5%</strong
+                    ><small>7 of 8 groups</small>
+                  </div>
+                  <div class="metric">
+                    <span>MACRO F1</span><strong>0.795</strong
+                    ><small>Across both labels</small>
+                  </div>
+                  <div class="metric">
+                    <span>TEST GROUPS</span><strong>8</strong
+                    ><small>24 unseen texts</small>
+                  </div>
+                </div>
+                <div class="preview-title">
+                  <strong>A closer look at the labels</strong>
+                </div>
+                <div class="table-wrap">
+                  <table class="performance">
+                    <thead>
+                      <tr>
+                        <th>LABEL</th>
+                        <th>PRECISION</th>
+                        <th>RECALL</th>
+                        <th>F1</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><span class="chip">credit</span></td>
+                        <td>100%</td>
+                        <td>50.0%</td>
+                        <td>0.667</td>
+                      </tr>
+                      <tr>
+                        <td><span class="chip debit">debit</span></td>
+                        <td>85.7%</td>
+                        <td>100%</td>
+                        <td>0.923</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <details class="matrix-note">
+                  <summary>Where did it get confused?</summary>
+                  <table
+                    aria-label="Confusion matrix: actual rows, predicted columns"
+                  >
+                    <thead>
+                      <tr>
+                        <th>Actual ↓ / predicted →</th>
+                        <th>credit</th>
+                        <th>debit</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th>credit</th>
+                        <td class="correct">1</td>
+                        <td>1</td>
+                      </tr>
+                      <tr>
+                        <th>debit</th>
+                        <td>0</td>
+                        <td class="correct">6</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </details>
+                <p class="footnote">
+                  A promising first check, with a small test set. More varied
+                  examples will tell you more about how well it travels.
+                </p>
+                <div class="page-action">
+                  <small>There’s always room to learn.</small
+                  ><label class="button" for="dataset"
+                    >Back to your examples <span>↗</span></label
+                  >
+                </div>
+              </article>
+              <aside class="prediction-note">
+                <span class="eyebrow">ONE MORE EXAMPLE</span>
+                <h3>What might it make of this?</h3>
+                <label for="notebook-text">SOMETHING NEW TO READ</label
+                ><textarea id="notebook-text" rows="3">
+Your account has been credited with ₹2,500.</textarea>
+                <div class="prediction-label">
+                  <span>ILLUSTRATIVE LABEL</span><b>credit</b>
+                </div>
+                <div class="score-label"><span>credit</span><b>86.4%</b></div>
+                <div class="score-track"><i style="width: 86.4%"></i></div>
+                <div class="score-label"><span>debit</span><b>13.6%</b></div>
+                <div class="score-track secondary">
+                  <i style="width: 13.6%"></i>
+                </div>
+                <small
+                  >A static example for this design. Editing the text does not
+                  run a classifier.</small
+                >
+              </aside>
+            </div>
+          </section>
+        </div>
+        <footer class="footer">
+          <span>Made from your examples. Kept in your workspace.</span
+          ><span>Notebook, no. 03 · easy classifiers</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
