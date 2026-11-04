@@ -6,6 +6,51 @@ only the linear classification weights and biases train.
 A TF-IDF comparison uses the same split, validation procedure, and linear head.
 Credit/debit SMS remains the included worked example.
 
+## Web application
+
+The React interface provides CSV upload and column mapping, label counts and
+validation, local training with progress, per-label evaluation, a confusion
+matrix, mistakes, single/batch predictions, and model/report downloads. Previous
+runs are saved in the workspace. Both included datasets and the previously
+trained credit/debit classifiers are available from the interface.
+
+Install the Python web dependencies and build the frontend once (Node.js
+20.19+ or 22.12+ is required by Vite):
+
+```sh
+uv pip install --python .venv/bin/python -r requirements-web.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Start the application from the project root:
+
+```sh
+.venv/bin/python -m easy_classifiers serve
+```
+
+Open **http://127.0.0.1:8000**. One Python server hosts the built UI and API;
+it owns a separate serial training worker. Datasets, immutable training
+snapshots, run metadata, and generated artifacts are stored in `.web/`, which
+is excluded from Git. Use `--port`, `--workspace`, and `--cache-dir` to change
+the defaults. Run one server per workspace.
+
+ModernBERT remains the default. Enable "Use cached encoder only" under advanced
+settings after the first encoder download, or choose TF-IDF for a run without
+an encoder download. Model exports contain the small head, reports, predictions,
+and encoder metadata; ModernBERT weights are cached separately.
+
+For frontend development, keep the Python server running and start Vite in
+another terminal:
+
+```sh
+npm --prefix frontend run dev
+```
+
+Vite proxies `/api` requests to port 8000. Rebuild the frontend to serve changes
+through the Python server. Implementation and API details are in
+[docs/web-ui.md](docs/web-ui.md).
+
 ## Setup
 
 Use Python 3.11 or later with a compatible PyTorch wheel. For example, using uv:
@@ -70,8 +115,8 @@ results = classifier.predict(["Please send me my invoice."])
 # Each result contains text, label, and a probabilities dictionary.
 ```
 
-The encoder stays loaded on this object between prediction calls. The proposed
-web interface and API are described in [docs/web-ui.md](docs/web-ui.md).
+The encoder stays loaded on this object between prediction calls. The web
+interface uses this same API for predictions.
 
 ## Train and evaluate the SMS example
 
@@ -222,7 +267,22 @@ not changed or excluded from the reported metrics.
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
+npm --prefix frontend test
 ```
+
+Install `requirements-dev.txt` to include the in-process HTTP API checks;
+they are skipped when the optional web/test dependencies are absent. The
+interface tests exercise React interactions in a DOM environment without a
+browser or network. With the server running, browser checks use:
+
+```sh
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:e2e
+```
+
+Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an existing Chromium executable.
+Browser screenshots are saved to `frontend/test-results/`. Browser tests require
+an environment that permits browser startup and a local HTTP server.
 
 Tests cover grouped evaluation, train/test isolation, linear-head fitting,
 cache identity, context-length rejection, frozen encoder weights, and saving

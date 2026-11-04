@@ -46,7 +46,8 @@ def split_manifest(rows, seed, test_fraction):
     return manifest, train, test
 
 
-def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=8, seed=42):
+def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=8, seed=42, progress=None):
+    progress = progress or (lambda phase, value: None)
     train_rows = [rows[i] for i in train_indices]
     test_rows = [rows[i] for i in test_indices]
     texts = [row["text"] for row in rows]
@@ -55,7 +56,9 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     classes = label_vocabulary(train_rows)
     if len(classes) < 2 or any(row["label"] not in classes for row in test_rows):
         raise ValueError("Training must contain at least two labels and cover every test label")
+    progress("encoding", 15)
     embeddings = encoder.cached_encode(texts, batch_size) if encoder else None
+    progress("validation", 50)
     train_x = embeddings[train_indices] if embeddings is not None else None
     folds = []
     for fit_indices, valid_indices in validation_folds(train_rows, seed):
@@ -70,13 +73,14 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
         folds.append((fit_rows, valid_rows, fit_x, valid_x))
 
     candidates = []
-    for l2 in L2_VALUES:
+    for candidate_index, l2 in enumerate(L2_VALUES):
         scores = []
         for fit_rows, valid_rows, fit_x, valid_x in folds:
             head = fit_head(fit_x, [row["label"] for row in fit_rows], l2)
             scores.append(seed_metrics(valid_rows, probabilities(valid_x, head), classes)["macro_f1"])
         candidates.append({"l2": l2, "fold_seed_macro_f1": scores,
                            "mean_seed_macro_f1": sum(scores) / len(scores)})
+        progress("validation", 50 + int(30 * (candidate_index + 1) / len(L2_VALUES)))
     # Candidates are strongest regularization first; exact ties favor that choice.
     best = max(candidates, key=lambda item: item["mean_seed_macro_f1"])
     if kind == "tfidf":
@@ -86,7 +90,9 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     else:
         feature_config = encoder.metadata
         test_x = embeddings[test_indices]
+    progress("fitting", 85)
     head = fit_head(train_x, labels, best["l2"])
+    progress("evaluation", 92)
     scores = probabilities(test_x, head)
     predictions = []
     for row, score in zip(test_rows, scores):

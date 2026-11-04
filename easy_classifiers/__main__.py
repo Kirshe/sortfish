@@ -25,6 +25,11 @@ def main():
     evaluation.add_argument("--input", type=Path, help="Local FinEE test JSON/JSONL instead of downloading")
     evaluation.add_argument("--out", type=Path, default=Path("artifacts/finee"))
     evaluation.add_argument("--dataset-revision", default="main")
+    server = commands.add_parser("serve", help="Open the local classifier web application")
+    server.add_argument("--host", default="127.0.0.1")
+    server.add_argument("--port", type=int, default=8000)
+    server.add_argument("--workspace", type=Path, default=Path(".web"))
+    server.add_argument("--cache-dir", type=Path, default=Path(".cache"))
     for command in [training, prediction, evaluation]:
         command.add_argument("--cache-dir", type=Path, default=Path(".cache"))
         command.add_argument("--offline", action="store_true", help="Use cached/local model files only")
@@ -32,9 +37,15 @@ def main():
         command.add_argument("--batch-size", type=int, default=8)
         command.add_argument("--threads", type=int, default=2)
     args = parser.parse_args()
-    if args.batch_size < 1 or args.threads < 1:
+    if args.command != "serve" and (args.batch_size < 1 or args.threads < 1):
         parser.error("--batch-size and --threads must be positive")
     try:
+        if args.command == "serve":
+            import uvicorn
+            from .web import create_app
+
+            uvicorn.run(create_app(args.workspace, args.cache_dir), host=args.host, port=args.port)
+            return 0
         from .pipeline import predict, train
 
         if args.command == "evaluate-finee":

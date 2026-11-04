@@ -1,0 +1,141 @@
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+import torch
+
+try:
+    import httpx
+    from easy_classifiers.web import create_app
+except ImportError:
+    create_app = None
+
+from easy_classifiers.web_worker import execute_run
+from easy_classifiers.workspace import Workspace
+
+
+@unittest.skipIf(create_app is None, "Install requirements-web.txt to test the web API")
+class WebTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        torch.set_num_threads(2)
+        self.temp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.temp.name)
+        self.app = create_app(self.directory, start_worker=False)
+        self.workspace = self.app.state.workspace
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://test")
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+        self.temp.cleanup()
+
+    async def test_upload_map_train_evaluate_predict_and_export(self):
+        example = await self.client.post("/api/examples/support-tickets")
+        self.assertEqual(example.status_code, 201)
+        dataset = example.json()
+        self.assertEqual(dataset["summary"]["messages"], 18)
+        response = await self.client.post("/api/runs", json={"dataset_id": dataset["id"], "name": "My routing model",
+                                                             "features": "tfidf", "offline": True})
+        self.assertEqual(response.status_code, 202)
+        run = response.json()
+        self.assertEqual(run["name"], "My routing model")
+        self.assertEqual(self.workspace.claim_run()["id"], run["id"])
+        execute_run(self.workspace, run, self.directory / "cache")
+        response = await self.client.get(f"/api/runs/{run['id']}")
+        self.assertEqual(response.json()["status"], "succeeded")
+        self.assertEqual(response.json()["progress"], 100)
+        report = await self.client.get(f"/api/models/{run['id']}/report")
+        self.assertEqual(set(report.json()["seed_metrics"]["per_class"]), {"billing", "shipping", "technical"})
+        self.assertEqual(report.json()["test"]["messages"], 6)
+
+        # Run inference inline in this in-process test. The HTTP server uses a
+        # thread pool; this avoids depending on thread wakeups in restricted CI.
+        async def inline(function, *args):
+            return function(*args)
+
+        with patch("easy_classifiers.web.run_in_threadpool", inline):
+            response = await self.client.post(f"/api/models/{run['id']}/predict", json={"texts": ["Please send an invoice", "Where is my parcel?"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["predictions"]), 2)
+        self.assertEqual(set(response.json()["predictions"][0]["probabilities"]), {"billing", "shipping", "technical"})
+        download = await self.client.get(f"/api/models/{run['id']}/download")
+        self.assertEqual(download.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+            artifact = json.loads(archive.read("model.json"))
+            self.assertEqual(artifact["labels"], ["billing", "shipping", "technical"])
+            self.assertIn("predictions.csv", archive.namelist())
+            self.assertIn("Encoder", archive.read("README.txt").decode())
+        persisted = Workspace(self.directory).run(run["id"])
+        self.assertEqual(persisted["status"], "succeeded")
+
+    async def test_custom_columns_normalize_and_training_data_is_snapshotted(self):
+        lines = ["message,category"] + [f"{label} example {i},{label}" for label in ["spam", "ham"] for i in range(4)]
+        response = await self.client.post("/api/datasets", json={"name": "Spam filter", "filename": "../input.csv", "csv": "\n".join(lines)})
+        dataset = response.json()
+        self.assertEqual(dataset["filename"], "input.csv")
+        mapping = {"text": "message", "label": "category"}
+        response = await self.client.post(f"/api/datasets/{dataset['id']}/validate", json=mapping)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["summary"]["labels"], ["ham", "spam"])
+        run = self.workspace.create_run(dataset["id"], {"features": "tfidf", "offline": True})
+        snapshot = self.workspace.run_folder(run["id"]) / "data.csv"
+        original = snapshot.read_bytes()
+        (self.workspace.dataset_folder(dataset["id"]) / "data.csv").write_text("changed")
+        self.assertEqual(snapshot.read_bytes(), original)
+
+    async def test_invalid_csv_and_column_mappings_return_actionable_errors(self):
+        for content in ["", "text,label\nhello", "text,text\nhello,spam"]:
+            response = await self.client.post("/api/datasets", json={"name": "Bad", "filename": "x.csv", "csv": content})
+            self.assertEqual(response.status_code, 422)
+        response = await self.client.post("/api/datasets", json={"name": "Tiny", "filename": "x.csv", "csv": "text,label\nhello,spam\nworld,ham"})
+        dataset = response.json()
+        path = f"/api/datasets/{dataset['id']}/validate"
+        response = await self.client.post(path, json={"text": "text", "label": "label"})
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("Not enough", response.json()["detail"])
+        response = await self.client.post(path, json={"text": ["text"], "label": "label"})
+        self.assertEqual(response.status_code, 422)
+
+    async def test_invalid_training_and_prediction_requests_are_rejected(self):
+        dataset = (await self.client.post("/api/examples/support-tickets")).json()
+        for settings in [{"features": "unknown", "offline": True}, {"features": "tfidf", "offline": "yes"},
+                         {"features": "tfidf", "offline": True, "seed": -1},
+                         {"features": "tfidf", "offline": True, "seed": 1.5}]:
+            response = await self.client.post("/api/runs", json={"dataset_id": dataset["id"], **settings})
+            self.assertEqual(response.status_code, 422)
+        for texts in [[], [""], "text", [None], ["x"] * 101]:
+            response = await self.client.post("/api/models/example-tfidf/predict", json={"texts": texts})
+            self.assertEqual(response.status_code, 422)
+        response = await self.client.post("/api/datasets", content="[]")
+        self.assertEqual(response.status_code, 422)
+
+    async def test_unknown_models_and_download_paths_are_rejected(self):
+        response = await self.client.get("/api/models/not-a-model/report")
+        self.assertEqual(response.status_code, 404)
+        response = await self.client.get("/api/models/example-tfidf/download", params={"file": "../../requirements.txt"})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual((await self.client.get("/api/workspace")).json()["runs"], [])
+        self.assertEqual((await self.client.get("/api/health")).status_code, 200)
+
+    async def test_failed_training_and_interrupted_runs_are_persisted(self):
+        dataset = (await self.client.post("/api/examples/support-tickets")).json()
+        run = self.workspace.create_run(dataset["id"], {"features": "modernbert", "offline": True})
+        self.workspace.claim_run()
+        with patch("easy_classifiers.web_worker.FrozenEncoder", side_effect=OSError("Encoder is not cached")):
+            execute_run(self.workspace, run, self.directory / "cache")
+        self.assertEqual(self.workspace.run(run["id"])["status"], "failed")
+        self.assertIn("not cached", self.workspace.run(run["id"])["error"])
+        pending = self.workspace.create_run(dataset["id"], {"features": "tfidf", "offline": True})
+        self.assertEqual(self.workspace.claim_run()["id"], pending["id"])
+        self.assertIsNone(self.workspace.claim_run())
+        self.workspace.recover_interrupted()
+        self.assertEqual(self.workspace.run(pending["id"])["phase"], "interrupted")
+        response = await self.client.get(f"/api/models/{pending['id']}/report")
+        self.assertEqual(response.status_code, 409)
+
+
+if __name__ == "__main__":
+    unittest.main()

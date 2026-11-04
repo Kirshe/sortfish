@@ -9,6 +9,10 @@ __pycache__/
 .env.*
 !.env.example
 *.bundle
+/frontend/node_modules/
+/frontend/dist/
+/frontend/test-results/
+/.web/
 /artifacts/*
 !/artifacts/credit-debit/
 !/artifacts/sms-fixtures/

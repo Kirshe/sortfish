@@ -1,0 +1,200 @@
+"""Persistent datasets and training runs for the local web application."""
+
+import csv
+import io
+import json
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .data import describe, load_examples, split_groups
+
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = {
+    "support-tickets": ("Support ticket routing", ROOT / "examples/support-tickets.csv"),
+    "credit-debit": ("Credit & debit SMS", ROOT / "data/processed/credit-debit.csv"),
+}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Workspace:
+    def __init__(self, directory):
+        self.directory = Path(directory).resolve()
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.database = self.directory / "workspace.sqlite3"
+        with self.connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS datasets (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, filename TEXT NOT NULL,
+                    created_at TEXT NOT NULL, columns_json TEXT NOT NULL, summary_json TEXT
+                );
+                CREATE TABLE IF NOT EXISTS runs (
+                    id TEXT PRIMARY KEY, dataset_id TEXT NOT NULL, name TEXT NOT NULL,
+                    status TEXT NOT NULL, phase TEXT NOT NULL, progress INTEGER NOT NULL,
+                    settings_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                    error TEXT, result_json TEXT
+                );
+            """)
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.database, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def dataset_folder(self, dataset_id):
+        self.dataset(dataset_id)
+        return self.directory / "datasets" / dataset_id
+
+    def run_folder(self, run_id):
+        self.run(run_id)
+        return self.directory / "runs" / run_id
+
+    def dataset(self, dataset_id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM datasets WHERE id=?", (dataset_id,)).fetchone()
+        if row is None:
+            raise KeyError("Dataset not found")
+        result = dict(row)
+        result["columns"] = json.loads(result.pop("columns_json"))
+        result["summary"] = json.loads(result.pop("summary_json") or "null")
+        path = self.directory / "datasets" / dataset_id / "raw.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            result["preview"] = list(csv.DictReader(handle))[:8]
+        return result
+
+    def upload(self, name, filename, content):
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Choose a CSV containing text and labels")
+        if len(content.encode("utf-8")) > 5 * 1024 * 1024:
+            raise ValueError("CSV files must be 5 MB or smaller")
+        reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")))
+        columns = reader.fieldnames
+        if not columns or len(columns) != len(set(columns)) or any(not column.strip() for column in columns):
+            raise ValueError("CSV needs a header row with unique, nonempty column names")
+        rows = list(reader)
+        if not rows or len(rows) > 20000:
+            raise ValueError("Choose a CSV with between 1 and 20,000 examples")
+        if any(None in row or any(value is None for value in row.values()) for row in rows):
+            raise ValueError("Every CSV row must have the same number of columns as the header")
+        dataset_id = uuid.uuid4().hex
+        folder = self.directory / "datasets" / dataset_id
+        folder.mkdir(parents=True)
+        (folder / "raw.csv").write_text(content.lstrip("\ufeff"), encoding="utf-8")
+        with self.connect() as db:
+            db.execute("INSERT INTO datasets VALUES (?,?,?,?,?,NULL)",
+                       (dataset_id, name.strip() or Path(filename).stem, Path(filename).name, now(), json.dumps(columns)))
+        return self.dataset(dataset_id)
+
+    def validate(self, dataset_id, mapping):
+        dataset = self.dataset(dataset_id)
+        selected = {key: mapping.get(key) or None for key in ["text", "label", "group_id", "id"]}
+        if any(value is not None and not isinstance(value, str) for value in selected.values()):
+            raise ValueError("Column mappings must be column names")
+        if not selected["text"] or not selected["label"]:
+            raise ValueError("Select the text and label columns")
+        chosen = [value for value in selected.values() if value]
+        if len(chosen) != len(set(chosen)) or not set(chosen).issubset(dataset["columns"]):
+            raise ValueError("Choose a different existing CSV column for each field")
+        folder = self.dataset_folder(dataset_id)
+        with (folder / "raw.csv").open(encoding="utf-8", newline="") as handle:
+            raw = list(csv.DictReader(handle))
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=[key for key, column in selected.items() if column])
+        writer.writeheader()
+        writer.writerows({key: row[column] for key, column in selected.items() if column} for row in raw)
+        candidate = folder / "candidate.csv"
+        candidate.write_text(buffer.getvalue(), encoding="utf-8")
+        try:
+            rows = load_examples(candidate)
+            train, test = split_groups(rows)
+        finally:
+            candidate.unlink(missing_ok=True)
+        summary = {**describe(rows), "labels": sorted({row["label"] for row in rows}), "mapping": selected,
+                   "train_messages": len(train), "test_messages": len(test)}
+        # Write normalized rows, including generated identities, for the worker.
+        with (folder / "data.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["id", "text", "label", "group_id"])
+            writer.writeheader()
+            writer.writerows({key: row[key] for key in writer.fieldnames} for row in rows)
+        with self.connect() as db:
+            db.execute("UPDATE datasets SET summary_json=? WHERE id=?", (json.dumps(summary), dataset_id))
+        return self.dataset(dataset_id)
+
+    def create_run(self, dataset_id, settings):
+        dataset = self.dataset(dataset_id)
+        name = settings.get("name", dataset["name"])
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Give this classifier a name")
+        if dataset["summary"] is None:
+            raise ValueError("Validate the dataset before starting training")
+        if settings.get("features") not in {"modernbert", "tfidf"}:
+            raise ValueError("Choose ModernBERT or TF-IDF")
+        if not isinstance(settings.get("offline"), bool):
+            raise ValueError("Offline mode must be true or false")
+        seed = settings.get("seed", 42)
+        if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
+            raise ValueError("Seed must be an integer between 0 and 4294967295")
+        settings = {"features": settings["features"], "offline": settings["offline"], "seed": seed}
+        run_id = uuid.uuid4().hex
+        folder = self.directory / "runs" / run_id
+        folder.mkdir(parents=True)
+        content = (self.dataset_folder(dataset_id) / "data.csv").read_bytes()
+        (folder / "data.csv").write_bytes(content)
+        timestamp = now()
+        with self.connect() as db:
+            db.execute("INSERT INTO runs VALUES (?,?,?,'queued','queued',0,?,?,?,NULL,NULL)",
+                       (run_id, dataset_id, name.strip()[:120], json.dumps(settings), timestamp, timestamp))
+        return self.run(run_id)
+
+    @staticmethod
+    def decode_run(row):
+        result = dict(row)
+        result["settings"] = json.loads(result.pop("settings_json"))
+        result["result"] = json.loads(result.pop("result_json") or "null")
+        return result
+
+    def run(self, run_id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
+        if row is None:
+            raise KeyError("Training run not found")
+        return self.decode_run(row)
+
+    def runs(self):
+        with self.connect() as db:
+            return [self.decode_run(row) for row in db.execute("SELECT * FROM runs ORDER BY created_at DESC")]
+
+    def update_run(self, run_id, **fields):
+        allowed = {"status", "phase", "progress", "error", "result_json"}
+        if not fields or not set(fields).issubset(allowed):
+            raise ValueError("Unsupported run update")
+        fields["updated_at"] = now()
+        with self.connect() as db:
+            db.execute("UPDATE runs SET " + ",".join(f"{key}=?" for key in fields) + " WHERE id=?",
+                       (*fields.values(), run_id))
+
+    def claim_run(self):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM runs WHERE status='queued' ORDER BY created_at LIMIT 1").fetchone()
+            if row:
+                db.execute("UPDATE runs SET status='running',phase='loading',progress=5,updated_at=? WHERE id=?",
+                           (now(), row["id"]))
+        return self.run(row["id"]) if row else None
+
+    def recover_interrupted(self):
+        with self.connect() as db:
+            db.execute("UPDATE runs SET status='failed',phase='interrupted',error=?,updated_at=? WHERE status='running'",
+                       ("Training was interrupted when the server stopped. Start a new run to retry; cached embeddings can be reused.", now()))

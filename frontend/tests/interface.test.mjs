@@ -1,0 +1,299 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+const compiled = await build({
+  entryPoints: ["src/main.jsx"],
+  bundle: true,
+  write: false,
+  format: "iife",
+  loader: { ".css": "empty" },
+  define: { "process.env.NODE_ENV": '"development"' },
+});
+const summary = {
+  messages: 18,
+  seed_groups: 18,
+  labels: ["billing", "shipping", "technical"],
+  messages_by_label: { billing: 6, shipping: 6, technical: 6 },
+  train_messages: 12,
+  test_messages: 6,
+  mapping: { text: "message", label: "category", group_id: "", id: "" },
+};
+const dataset = {
+  id: "dataset-1",
+  name: "Support routing",
+  filename: "tickets.csv",
+  columns: ["message", "category"],
+  preview: [
+    { message: "Send me an invoice", category: "billing" },
+    { message: "Where is my parcel?", category: "shipping" },
+  ],
+  summary,
+};
+const classes = summary.labels;
+const metrics = {
+  accuracy: 1,
+  macro_f1: 1,
+  per_class: Object.fromEntries(
+    classes.map((label) => [
+      label,
+      { precision: 1, recall: 1, f1: 1, support: 2 },
+    ]),
+  ),
+  confusion_matrix: {
+    labels: classes,
+    values: [
+      [2, 0, 0],
+      [0, 2, 0],
+      [0, 0, 2],
+    ],
+  },
+};
+const report = {
+  train: { messages: 12, seed_groups: 12 },
+  test: { messages: 6, seed_groups: 6 },
+  seed_metrics: metrics,
+  message_metrics: { ...metrics, accuracy: 0.5 },
+  incorrect_predictions: [],
+};
+const queued = {
+  id: "run-1",
+  dataset_id: dataset.id,
+  name: dataset.name,
+  status: "queued",
+  phase: "queued",
+  progress: 0,
+  settings: { features: "tfidf", offline: true },
+};
+
+async function waitFor(fn, message = "UI did not update") {
+  const deadline = Date.now() + 5000;
+  while (!fn()) {
+    if (Date.now() > deadline) throw new Error(message);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+function setup(handler) {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><div id="root"></div></body></html>',
+    {
+      url: "http://localhost",
+      runScripts: "outside-only",
+      pretendToBeVisual: true,
+    },
+  );
+  const calls = [];
+  dom.window.fetch = async (url, options = {}) => {
+    const payload = options.body ? JSON.parse(options.body) : undefined;
+    calls.push({ url, payload });
+    const result = await handler(url, payload);
+    return {
+      ok: !result.error,
+      status: result.error ? 422 : 200,
+      json: async () => (result.error ? { detail: result.error } : result),
+    };
+  };
+  dom.window.eval(compiled.outputFiles[0].text);
+  const document = dom.window.document;
+  return {
+    dom,
+    document,
+    calls,
+    button(text) {
+      const element = [...document.querySelectorAll("button")].find((item) =>
+        item.textContent.includes(text),
+      );
+      assert.ok(element, `Missing button: ${text}`);
+      return element;
+    },
+    input(selector, value) {
+      const element = document.querySelector(selector);
+      assert.ok(element, selector);
+      Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(element),
+        "value",
+      ).set.call(element, value);
+      element.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      element.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    },
+  };
+}
+
+test("CSV upload, mapping, training completion, evaluation, batch prediction, and export", async () => {
+  let polls = 0;
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/workspace")
+      return { runs: [], models: [], encoder_cached: true };
+    if (url === "/api/datasets") return { ...dataset, summary: null };
+    if (url.endsWith("/validate")) {
+      assert.equal(payload.text, "message");
+      assert.equal(payload.label, "category");
+      return dataset;
+    }
+    if (url === "/api/runs") {
+      assert.equal(payload.features, "tfidf");
+      return queued;
+    }
+    if (url === "/api/runs/run-1")
+      return ++polls === 1
+        ? { ...queued, status: "running", phase: "validation", progress: 65 }
+        : { ...queued, status: "succeeded", phase: "completed", progress: 100 };
+    if (url.endsWith("/report")) return report;
+    if (url.endsWith("/predict"))
+      return {
+        predictions: payload.texts.map((text) => ({
+          text,
+          label: "billing",
+          probabilities: { billing: 0.8, shipping: 0.1, technical: 0.1 },
+        })),
+      };
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    const file = {
+      name: "tickets.csv",
+      size: 80,
+      text: async () => "message,category\nInvoice,billing",
+    };
+    const input = ui.document.querySelector("input[type=file]");
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => ui.document.querySelector(".mapping-grid"));
+    ui.input('select[aria-label="Text column"]', "message");
+    ui.input('select[aria-label="Label column"]', "category");
+    ui.button("Validate dataset").click();
+    await waitFor(() => ui.document.querySelector(".ready-note"));
+    ui.button("Continue to training").click();
+    await waitFor(() => ui.document.querySelector(".feature-options"));
+    ui.document.querySelector("input[value=tfidf]").click();
+    ui.button("Train classifier").click();
+    await waitFor(() => ui.document.querySelector("[role=progressbar]"));
+    await waitFor(
+      () => ui.document.querySelector(".result-metrics"),
+      "Training completion did not open results",
+    );
+    assert.match(
+      ui.document.querySelector(".metric-card").textContent,
+      /100\.0%/,
+    );
+    ui.button("By text").click();
+    await waitFor(() =>
+      ui.document.querySelector(".metric-card").textContent.includes("50.0%"),
+    );
+    ui.button("Batch").click();
+    ui.input("#prediction-text", "Send my invoice\nAnother payment question");
+    await waitFor(() => !ui.button("Classify texts").disabled);
+    ui.button("Classify texts").click();
+    await waitFor(
+      () => ui.document.querySelectorAll(".prediction-result").length === 2,
+    );
+    assert.equal(
+      ui.calls.find((call) => call.url.endsWith("/predict")).payload.texts
+        .length,
+      2,
+    );
+    assert.equal(
+      ui.document
+        .querySelector('a[href$="file=model.json"]')
+        .getAttribute("href"),
+      "/api/models/run-1/download?file=model.json",
+    );
+    assert.ok(
+      ui.document.querySelector('a[href="/api/models/run-1/download"]'),
+    );
+  } finally {
+    ui.dom.window.close();
+  }
+});
+
+test("validation errors are readable and examples can be retried", async () => {
+  let attempts = 0;
+  const ui = setup(async (url) =>
+    url === "/api/workspace"
+      ? { runs: [], models: [] }
+      : ++attempts === 1
+        ? { error: "Not enough independent groups for shipping" }
+        : dataset,
+  );
+  try {
+    await waitFor(() => ui.document.querySelector(".example-card"));
+    ui.button("Support tickets").click();
+    await waitFor(() => ui.document.querySelector("[role=alert]"));
+    assert.match(
+      ui.document.querySelector("[role=alert]").textContent,
+      /Not enough independent groups/,
+    );
+    ui.button("Support tickets").click();
+    await waitFor(() => ui.document.querySelector(".ready-note"));
+    assert.equal(ui.document.querySelector("[role=alert]"), null);
+  } finally {
+    ui.dom.window.close();
+  }
+});
+
+test("late dataset responses do not overwrite a new classifier", async () => {
+  let resolve;
+  const pending = new Promise((done) => {
+    resolve = done;
+  });
+  const ui = setup(async (url) =>
+    url === "/api/workspace" ? { runs: [], models: [] } : pending,
+  );
+  try {
+    await waitFor(() => ui.document.querySelector(".example-card"));
+    ui.button("Support tickets").click();
+    await waitFor(() =>
+      ui.calls.some((call) => call.url.includes("/examples/")),
+    );
+    ui.button("New classifier").click();
+    resolve(dataset);
+    await new Promise((done) => setTimeout(done, 80));
+    assert.equal(ui.document.querySelector(".ready-note"), null);
+    assert.equal(ui.document.querySelector("#project-name").value, "");
+  } finally {
+    ui.dom.window.close();
+  }
+});
+
+test("saved classifiers reopen from the library and display escaped label text", async () => {
+  const unsafe = "<img src=x onerror=alert(1)>";
+  const savedReport = {
+    ...report,
+    seed_metrics: {
+      ...metrics,
+      per_class: { [unsafe]: metrics.per_class.billing },
+    },
+  };
+  const ui = setup(async (url) =>
+    url === "/api/workspace"
+      ? {
+          runs: [
+            {
+              ...queued,
+              status: "succeeded",
+              result: { metrics, labels: classes },
+            },
+          ],
+          models: [],
+        }
+      : savedReport,
+  );
+  try {
+    await waitFor(() => ui.document.querySelector(".recent-item"));
+    ui.button("Your classifiers").click();
+    await waitFor(() => ui.document.querySelector(".model-card"));
+    ui.document.querySelector(".model-card").click();
+    await waitFor(() => ui.document.querySelector(".performance-table"));
+    assert.ok(
+      ui.document
+        .querySelector(".performance-table")
+        .textContent.includes(unsafe),
+    );
+    assert.equal(ui.document.querySelector(".performance-table img"), null);
+  } finally {
+    ui.dom.window.close();
+  }
+});

@@ -1,0 +1,1477 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./style.css";
+
+const COLORS = ["#ed7048", "#748f7c", "#9291ba", "#c7a560", "#6b9ca6"];
+const PHASES = {
+  queued: "Waiting for the training worker",
+  loading: "Loading the frozen encoder",
+  encoding: "Turning your texts into embeddings",
+  validation: "Finding the best linear classifier",
+  fitting: "Training the final classifier",
+  evaluation: "Evaluating unseen examples",
+  completed: "Your classifier is ready",
+  failed: "Training needs attention",
+  interrupted: "Training was interrupted",
+};
+const percent = (value) => `${(value * 100).toFixed(1)}%`;
+const featureName = (value) =>
+  value === "modernbert" ? "ModernBERT" : "TF-IDF";
+
+function Icon({ name, size = 20, ...props }) {
+  const paths = {
+    plus: <path d="M12 5v14M5 12h14" />,
+    arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
+    upload: (
+      <>
+        <path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+      </>
+    ),
+    file: (
+      <>
+        <path d="M14 3H6a1 1 0 0 0-1 1v16h14V8zM14 3v5h5M8 12h8M8 16h5" />
+      </>
+    ),
+    grid: (
+      <>
+        <rect x="4" y="4" width="6" height="6" rx="1" />
+        <rect x="14" y="4" width="6" height="6" rx="1" />
+        <rect x="4" y="14" width="6" height="6" rx="1" />
+        <rect x="14" y="14" width="6" height="6" rx="1" />
+      </>
+    ),
+    layers: (
+      <>
+        <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+      </>
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    download: <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />,
+    chevron: <path d="m9 5 7 7-7 7" />,
+    bolt: <path d="m13 2-8 12h6l-1 8 9-13h-6z" />,
+    chat: <path d="M20 4H4v12h5l4 4v-4h7zM8 8h8M8 12h5" />,
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6m0-10v1" />
+      </>
+    ),
+    close: <path d="m6 6 12 12M6 18 18 6" />,
+    play: <path d="m8 4 12 8-12 8z" />,
+  };
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {paths[name] || paths.file}
+    </svg>
+  );
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
+  });
+  const data = await response
+    .json()
+    .catch(() => ({ detail: `Server returned ${response.status}` }));
+  if (!response.ok)
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "The request could not be completed.",
+    );
+  return data;
+}
+const post = (path, data = {}) =>
+  api(path, { method: "POST", body: JSON.stringify(data) });
+
+function App() {
+  const [workspace, setWorkspace] = useState({ runs: [], models: [] });
+  const [stage, setStage] = useState("data");
+  const [dataset, setDataset] = useState(null);
+  const [name, setName] = useState("");
+  const [mapping, setMapping] = useState({
+    text: "",
+    label: "",
+    group_id: "",
+    id: "",
+  });
+  const [features, setFeatures] = useState("modernbert");
+  const [offline, setOffline] = useState(false);
+  const [seed, setSeed] = useState(42);
+  const [run, setRun] = useState(null);
+  const [model, setModel] = useState(null);
+  const [report, setReport] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [metricMode, setMetricMode] = useState("seed_metrics");
+  const [text, setText] = useState("");
+  const [batch, setBatch] = useState(false);
+  const [predictions, setPredictions] = useState(null);
+  const [predictionBusy, setPredictionBusy] = useState(false);
+  const [predictionError, setPredictionError] = useState("");
+  const fileInput = useRef(null);
+  const navigation = useRef(0);
+
+  useEffect(() => {
+    api("/workspace")
+      .then((data) => {
+        setWorkspace(data);
+        setOffline(data.encoder_cached);
+      })
+      .catch((e) =>
+        setError(`Could not connect to the local server. ${e.message}`),
+      );
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      api("/workspace")
+        .then(setWorkspace)
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!run || !["queued", "running"].includes(run.status)) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      try {
+        const next = await api(`/runs/${run.id}`);
+        const result =
+          next.status === "succeeded"
+            ? await api(`/models/${next.id}/report`)
+            : null;
+        if (stopped) return;
+        setRun(next);
+        setWorkspace((current) => ({
+          ...current,
+          runs: [next, ...current.runs.filter((item) => item.id !== next.id)],
+        }));
+        if (next.status === "succeeded") {
+          setReport(result);
+          setModel({
+            id: next.id,
+            name: next.name,
+            features: next.settings.features,
+          });
+          setStage("results");
+        }
+      } catch (e) {
+        if (!stopped) setError(e.message);
+      }
+    }, 900);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [run?.id, run?.status]);
+
+  function reset() {
+    navigation.current += 1;
+    setStage("data");
+    setDataset(null);
+    setName("");
+    setRun(null);
+    setModel(null);
+    setReport(null);
+    setError("");
+    setText("");
+    setPredictions(null);
+    setPredictionError("");
+    setPredictionBusy(false);
+    setBusy("");
+  }
+
+  function receiveDataset(data, preserveName = false) {
+    setDataset(data);
+    if (!preserveName) setName(data.name);
+    setMapping(
+      data.summary?.mapping ||
+        Object.fromEntries(
+          ["text", "label", "group_id", "id"].map((key) => [
+            key,
+            data.columns.find((column) => column.toLowerCase() === key) || "",
+          ]),
+        ),
+    );
+  }
+
+  async function upload(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Choose a CSV smaller than 5 MB.");
+      return;
+    }
+    const current = navigation.current;
+    setError("");
+    setBusy("Uploading dataset");
+    try {
+      const data = await post("/datasets", {
+        name: name || file.name.replace(/\.csv$/i, ""),
+        filename: file.name,
+        csv: await file.text(),
+      });
+      if (current === navigation.current) receiveDataset(data);
+    } catch (e) {
+      if (current === navigation.current) setError(e.message);
+    } finally {
+      if (current === navigation.current) setBusy("");
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  async function loadExample(id) {
+    const current = navigation.current;
+    setBusy("Loading example");
+    setError("");
+    try {
+      const data = await post(`/examples/${id}`);
+      if (current === navigation.current) receiveDataset(data);
+    } catch (e) {
+      if (current === navigation.current) setError(e.message);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
+  async function validate() {
+    const current = navigation.current;
+    setError("");
+    setBusy("Checking examples");
+    try {
+      const data = await post(`/datasets/${dataset.id}/validate`, mapping);
+      if (current === navigation.current) receiveDataset(data, true);
+    } catch (e) {
+      if (current === navigation.current) setError(e.message);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
+  async function startTraining() {
+    const current = navigation.current;
+    setError("");
+    setBusy("Starting training");
+    try {
+      const next = await post("/runs", {
+        dataset_id: dataset.id,
+        name: name || dataset.name,
+        features,
+        offline,
+        seed: Number(seed),
+      });
+      setWorkspace((current) => ({
+        ...current,
+        runs: [next, ...current.runs],
+      }));
+      if (current === navigation.current) {
+        setRun(next);
+        setModel(null);
+        setReport(null);
+        setPredictions(null);
+        setText("");
+      }
+    } catch (e) {
+      if (current === navigation.current) setError(e.message);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
+  async function openModel(item) {
+    navigation.current += 1;
+    const current = navigation.current;
+    setError("");
+    setPredictionError("");
+    setPredictions(null);
+    setPredictionBusy(false);
+    setText("");
+    setBusy("Opening classifier");
+    try {
+      if (item.status && item.status !== "succeeded") {
+        const data = await api(`/datasets/${item.dataset_id}`);
+        if (current !== navigation.current) return;
+        receiveDataset(data);
+        setName(item.name);
+        setFeatures(item.settings.features);
+        setOffline(item.settings.offline);
+        setRun(item);
+        setStage("train");
+        setReport(null);
+        setModel(null);
+      } else {
+        const result = await api(`/models/${item.id}/report`);
+        if (current !== navigation.current) return;
+        setRun(null);
+        setModel({
+          ...item,
+          features: item.features || item.settings?.features,
+        });
+        setReport(result);
+        setStage("results");
+      }
+    } catch (e) {
+      if (current === navigation.current) setError(e.message);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
+  async function predict(event) {
+    event.preventDefault();
+    setPredictionBusy(true);
+    setPredictionError("");
+    const current = navigation.current;
+    try {
+      const texts = batch
+        ? text
+            .split("\n")
+            .map((value) => value.trim())
+            .filter(Boolean)
+        : [text];
+      const result = await post(`/models/${model.id}/predict`, { texts });
+      if (current === navigation.current) setPredictions(result.predictions);
+    } catch (e) {
+      if (current === navigation.current) setPredictionError(e.message);
+    } finally {
+      if (current === navigation.current) setPredictionBusy(false);
+    }
+  }
+
+  const ready = Boolean(dataset?.summary);
+  const training = run && ["queued", "running"].includes(run.status);
+  const failed = run?.status === "failed";
+  const activeStep = stage === "results" ? 2 : stage === "train" ? 1 : 0;
+  const metrics = report?.[metricMode] || report?.seed_metrics;
+  const labels = dataset?.summary?.labels || [];
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <button
+          className="brand"
+          onClick={reset}
+          aria-label="Easy Classifiers home"
+        >
+          <span className="brand-icon">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            easy
+            <span className="brand-second">
+              classifiers<span className="brand-period">.</span>
+            </span>
+          </span>
+        </button>
+        <div className="workspace-tag">
+          YOUR LOCAL WORKSPACE <span>01</span>
+        </div>
+        <button className="button dark new-button" onClick={reset}>
+          <Icon name="plus" size={17} /> New classifier
+        </button>
+        <nav aria-label="Main navigation">
+          <button
+            className={`nav-item ${stage !== "library" ? "active" : ""}`}
+            onClick={() => {
+              if (stage === "library") reset();
+            }}
+          >
+            <Icon name="layers" size={18} /> Classifier builder{" "}
+            <span className="nav-dot" />
+          </button>
+          <button
+            className={`nav-item ${stage === "library" ? "active" : ""}`}
+            onClick={() => {
+              navigation.current += 1;
+              setRun(null);
+              setStage("library");
+              setError("");
+            }}
+          >
+            <Icon name="grid" size={18} /> Your classifiers{" "}
+            <span className="nav-count">
+              {
+                workspace.runs.filter((item) => item.status === "succeeded")
+                  .length
+              }
+            </span>
+          </button>
+        </nav>
+        <div className="sidebar-heading">
+          RECENT RUNS{" "}
+          <span>{String(workspace.runs.length).padStart(2, "0")}</span>
+        </div>
+        <div className="recent-list">
+          {workspace.runs.slice(0, 7).map((item) => (
+            <button
+              className={`recent-item ${run?.id === item.id || model?.id === item.id ? "selected" : ""}`}
+              key={item.id}
+              onClick={() => openModel(item)}
+            >
+              <span className={`run-dot ${item.status}`} />
+              <span>{item.name}</span>
+            </button>
+          ))}
+          {workspace.runs.length === 0 && (
+            <p className="empty-recent">
+              Your first classifier
+              <br />
+              starts with a few examples.
+            </p>
+          )}
+        </div>
+        <div className="sidebar-example">
+          <span className="eyebrow">ALREADY TRAINED</span>
+          <button
+            onClick={() =>
+              openModel(
+                workspace.models.find(
+                  (item) => item.features === "modernbert",
+                ) || workspace.models[0],
+              )
+            }
+            disabled={!workspace.models.length}
+          >
+            <Icon name="chat" />
+            <span>
+              Credit & debit SMS<small>Explore the example classifier</small>
+            </span>
+            <Icon name="chevron" size={14} />
+          </button>
+        </div>
+        <div className="runtime">
+          <span className="status-dot" />
+          <div>
+            Runs on your machine<small>Datasets stay in this workspace</small>
+          </div>
+          <Icon name="info" size={15} />
+        </div>
+      </aside>
+
+      <div className="main-shell">
+        <header className="topbar">
+          <div>
+            <span>Workspace</span>
+            <Icon name="chevron" size={12} />
+            <strong>
+              {stage === "library"
+                ? "Your classifiers"
+                : stage === "results"
+                  ? model?.name
+                  : "Classifier builder"}
+            </strong>
+          </div>
+          <span className="local-badge">
+            <span className="status-dot" /> LOCAL
+          </span>
+        </header>
+        <main>
+          {error && (
+            <div className="alert" role="alert">
+              <Icon name="info" size={18} />
+              <span>{error}</span>
+              <button onClick={() => setError("")} aria-label="Dismiss error">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          )}
+          {stage === "library" ? (
+            <>
+              <div className="page-heading">
+                <div>
+                  <div className="eyebrow">YOUR WORK, IN ONE PLACE</div>
+                  <h1>
+                    Your classifiers<span className="orange">.</span>
+                  </h1>
+                  <p>
+                    Small models, built around the labels that matter to you.
+                  </p>
+                </div>
+                <button className="button primary" onClick={reset}>
+                  <Icon name="plus" size={17} /> New classifier
+                </button>
+              </div>
+              <div className="library-grid">
+                {[...workspace.runs, ...workspace.models].map((item) => (
+                  <button
+                    className="model-card"
+                    key={item.id}
+                    onClick={() => openModel(item)}
+                  >
+                    <div>
+                      <span className="model-icon">
+                        <Icon name="layers" size={22} />
+                      </span>
+                      <span
+                        className={`badge ${item.status === "failed" ? "red" : ""}`}
+                      >
+                        {item.example
+                          ? "EXAMPLE"
+                          : item.status === "succeeded"
+                            ? "READY"
+                            : item.status?.toUpperCase()}
+                      </span>
+                    </div>
+                    <h2>{item.name}</h2>
+                    <p>
+                      {featureName(item.features || item.settings?.features)} ·{" "}
+                      {item.result?.labels?.length ||
+                        item.labels?.length ||
+                        "—"}{" "}
+                      labels
+                    </p>
+                    <footer>
+                      {item.result
+                        ? `${percent(item.result.metrics.accuracy)} group accuracy`
+                        : item.example
+                          ? "Included trained classifier"
+                          : PHASES[item.phase]}
+                      <Icon name="arrow" size={18} />
+                    </footer>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="page-heading">
+                <div>
+                  <div className="eyebrow">
+                    {stage === "results"
+                      ? "MADE FROM YOUR EXAMPLES"
+                      : "YOUR TEXT. YOUR LABELS."}
+                  </div>
+                  <h1>
+                    {stage === "results" ? (
+                      <>
+                        Meet your classifier<span className="orange">.</span>
+                      </>
+                    ) : (
+                      <>
+                        A little data.
+                        <br className="mobile-break" /> A useful classifier
+                        <span className="orange">.</span>
+                      </>
+                    )}
+                  </h1>
+                  <p>
+                    {stage === "results"
+                      ? `${model?.name} · ${featureName(model?.features)} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
+                      : "Turn a small set of labeled texts into a model of your own."}
+                  </p>
+                </div>
+                <div className="hero-mark" aria-hidden="true">
+                  <span>TEXT IN</span>
+                  <div>
+                    <i />
+                    <i />
+                    <i />
+                    <b>
+                      <Icon name="layers" size={27} />
+                    </b>
+                    <em />
+                    <em />
+                  </div>
+                  <span>LABELS OUT</span>
+                </div>
+              </div>
+              <div className="steps" aria-label="Classifier creation progress">
+                {["Dataset", "Train", "Results"].map((label, index) => (
+                  <button
+                    key={label}
+                    className={`step ${index === activeStep ? "current" : ""} ${index < activeStep ? "complete" : ""}`}
+                    disabled={
+                      (index === 1 && !ready) ||
+                      (index === 2 && !report) ||
+                      Boolean(training) ||
+                      (stage === "results" && index < 2 && !dataset)
+                    }
+                    onClick={() =>
+                      setStage(["data", "train", "results"][index])
+                    }
+                  >
+                    <span>
+                      {index < activeStep ? (
+                        <Icon name="check" size={13} />
+                      ) : (
+                        `0${index + 1}`
+                      )}
+                    </span>
+                    {label}
+                    {index !== 2 && <Icon name="chevron" size={14} />}
+                  </button>
+                ))}
+                <span className="steps-caption">
+                  {stage === "data"
+                    ? "Start with what you know."
+                    : stage === "train"
+                      ? "The encoder stays frozen."
+                      : "Make it yours."}
+                </span>
+              </div>
+
+              {stage === "data" && (
+                <div className="workspace-grid">
+                  <section className="panel dataset-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Your training data</h2>
+                        <p>A few good examples go a long way.</p>
+                      </div>
+                      <span className="section-number">01</span>
+                    </div>
+                    <label className="field-label" htmlFor="project-name">
+                      CLASSIFIER NAME
+                    </label>
+                    <input
+                      id="project-name"
+                      className="text-input"
+                      value={name}
+                      maxLength={120}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Support ticket routing"
+                    />
+                    <input
+                      ref={fileInput}
+                      type="file"
+                      accept=".csv,text/csv"
+                      aria-label="Upload CSV file"
+                      className="visually-hidden"
+                      onChange={(e) => upload(e.target.files[0])}
+                    />
+                    <button
+                      className={`drop-zone ${dragging ? "dragging" : ""} ${dataset ? "has-file" : ""}`}
+                      disabled={Boolean(busy)}
+                      onClick={() => fileInput.current.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragging(true);
+                      }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragging(false);
+                        if (!busy) upload(e.dataTransfer.files[0]);
+                      }}
+                    >
+                      <span className="upload-icon">
+                        <Icon name={dataset ? "file" : "upload"} size={25} />
+                      </span>
+                      <strong>
+                        {busy ||
+                          (dataset
+                            ? dataset.filename
+                            : "Drop your dataset here")}
+                      </strong>
+                      <span>
+                        {dataset ? (
+                          "Click to choose a different CSV"
+                        ) : (
+                          <>
+                            or <u>browse files</u> on your computer
+                          </>
+                        )}
+                      </span>
+                      <small>CSV · up to 5 MB · one label per text</small>
+                    </button>
+                    {dataset && (
+                      <>
+                        <div className="subsection-heading">
+                          <h3>Match your columns</h3>
+                          <span>Tell us what to read</span>
+                        </div>
+                        <div className="mapping-grid">
+                          {[
+                            ["text", "Text column"],
+                            ["label", "Label column"],
+                            ["group_id", "Group column (optional)"],
+                            ["id", "ID column (optional)"],
+                          ].map(([key, label]) => (
+                            <label key={key}>
+                              {label}
+                              <select
+                                aria-label={label}
+                                value={mapping[key] || ""}
+                                onChange={(e) => {
+                                  setMapping({
+                                    ...mapping,
+                                    [key]: e.target.value,
+                                  });
+                                  setDataset({ ...dataset, summary: null });
+                                }}
+                              >
+                                <option value="">
+                                  {["text", "label"].includes(key)
+                                    ? "Select a column"
+                                    : "Generate automatically"}
+                                </option>
+                                {dataset.columns.map((column) => (
+                                  <option key={column}>{column}</option>
+                                ))}
+                              </select>
+                            </label>
+                          ))}
+                        </div>
+                        <p className="mapping-note">
+                          Use a shared group ID for paraphrases or template
+                          variants so they stay together during evaluation.
+                        </p>
+                        {!ready && (
+                          <button
+                            className="button secondary validate-button"
+                            onClick={validate}
+                            disabled={Boolean(busy)}
+                          >
+                            <Icon name="check" size={16} />{" "}
+                            {busy || "Validate dataset"}
+                          </button>
+                        )}
+                        <div className="subsection-heading preview-heading">
+                          <h3>Dataset preview</h3>
+                          <span>
+                            First {Math.min(dataset.preview.length, 5)} examples
+                          </span>
+                        </div>
+                        <div className="table-scroll">
+                          <table className="preview-table">
+                            <thead>
+                              <tr>
+                                <th>TEXT</th>
+                                <th>LABEL</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dataset.preview.slice(0, 5).map((row, index) => (
+                                <tr key={index}>
+                                  <td>{row[mapping.text] || "—"}</td>
+                                  <td>
+                                    <span
+                                      className="label-chip"
+                                      style={{
+                                        "--chip":
+                                          COLORS[
+                                            Math.max(
+                                              0,
+                                              labels.indexOf(
+                                                row[mapping.label],
+                                              ),
+                                            ) % COLORS.length
+                                          ],
+                                      }}
+                                    >
+                                      {row[mapping.label] || "—"}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                    {!dataset && (
+                      <>
+                        <div className="or-divider">
+                          <span>or start with an example</span>
+                        </div>
+                        <div className="example-grid">
+                          <button
+                            className="example-card"
+                            disabled={Boolean(busy)}
+                            onClick={() => loadExample("support-tickets")}
+                          >
+                            <span className="sample-icon violet">
+                              <Icon name="chat" size={19} />
+                            </span>
+                            <strong>Support tickets</strong>
+                            <small>18 texts · 3 labels</small>
+                            <Icon name="arrow" size={17} />
+                          </button>
+                          <button
+                            className="example-card"
+                            disabled={Boolean(busy)}
+                            onClick={() => loadExample("credit-debit")}
+                          >
+                            <span className="sample-icon sage">
+                              <Icon name="file" size={19} />
+                            </span>
+                            <strong>Banking SMS</strong>
+                            <small>99 texts · 2 labels</small>
+                            <Icon name="arrow" size={17} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </section>
+                  <aside className="right-column">
+                    <section className="panel summary-panel">
+                      <div className="panel-heading">
+                        <h2>
+                          {ready
+                            ? "Dataset overview"
+                            : "A simple starting point"}
+                        </h2>
+                        <Icon name="layers" size={20} />
+                      </div>
+                      {ready ? (
+                        <>
+                          <div className="dataset-numbers">
+                            <div>
+                              <strong>{dataset.summary.messages}</strong>
+                              <span>EXAMPLES</span>
+                            </div>
+                            <div>
+                              <strong>{labels.length}</strong>
+                              <span>LABELS</span>
+                            </div>
+                            <div>
+                              <strong>{dataset.summary.seed_groups}</strong>
+                              <span>GROUPS</span>
+                            </div>
+                          </div>
+                          <div className="distribution-title">
+                            LABEL DISTRIBUTION
+                          </div>
+                          <div className="distribution">
+                            {labels.map((label, i) => (
+                              <div key={label}>
+                                <div>
+                                  <span>
+                                    <i
+                                      style={{
+                                        background: COLORS[i % COLORS.length],
+                                      }}
+                                    />
+                                    {label}
+                                  </span>
+                                  <strong>
+                                    {dataset.summary.messages_by_label[label]}
+                                  </strong>
+                                </div>
+                                <div className="bar-track">
+                                  <i
+                                    style={{
+                                      width: `${(dataset.summary.messages_by_label[label] / dataset.summary.messages) * 100}%`,
+                                      background: COLORS[i % COLORS.length],
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="ready-note">
+                            <Icon name="check" size={16} /> Validated and ready
+                            to train
+                          </div>
+                          <button
+                            className="button primary full-width"
+                            onClick={() => setStage("train")}
+                          >
+                            Continue to training <Icon name="arrow" size={17} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <p className="summary-intro">
+                            All you need is a text column and a label column.
+                          </p>
+                          <div className="csv-example">
+                            <div>
+                              <span>text</span>
+                              <span>label</span>
+                            </div>
+                            <div>
+                              <span>Where is my order?</span>
+                              <span>shipping</span>
+                            </div>
+                            <div>
+                              <span>I need an invoice.</span>
+                              <span>billing</span>
+                            </div>
+                            <div>
+                              <span>The app won’t open.</span>
+                              <span>technical</span>
+                            </div>
+                          </div>
+                          <div className="small-note">
+                            <Icon name="info" size={16} />
+                            <p>
+                              Use at least 3 independent examples per label to
+                              run training and evaluation. More varied examples
+                              help your model learn.
+                            </p>
+                          </div>
+                          <button
+                            className="button secondary full-width"
+                            disabled
+                          >
+                            Continue to training <Icon name="arrow" size={16} />
+                          </button>
+                        </>
+                      )}
+                    </section>
+                    <div className="margin-note">
+                      <span>SMALL BY DESIGN</span>
+                      <p>
+                        A frozen text encoder does the heavy lifting. Your
+                        examples teach a small classifier what matters.
+                      </p>
+                      <span className="note-decoration" aria-hidden="true">
+                        ✳
+                      </span>
+                    </div>
+                  </aside>
+                </div>
+              )}
+
+              {stage === "train" && (
+                <div className="workspace-grid">
+                  <section className="panel training-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>
+                          {training
+                            ? "Learning your labels"
+                            : failed
+                              ? "Let’s try that again"
+                              : "Make it a model"}
+                        </h2>
+                        <p>
+                          {training
+                            ? "You can leave this view. Your run will continue in the workspace."
+                            : "Choose how your text becomes a set of features."}
+                        </p>
+                      </div>
+                      <span className="section-number">02</span>
+                    </div>
+                    {training ? (
+                      <div className="training-progress" aria-live="polite">
+                        <div className="training-orbit">
+                          <Icon name="layers" size={32} />
+                        </div>
+                        <h3>{PHASES[run.phase]}</h3>
+                        <p>
+                          {run.phase === "encoding" || run.phase === "loading"
+                            ? "The first encoder download can take a few minutes."
+                            : "Only the linear classifier weights are being trained."}
+                        </p>
+                        <div className="progress-label">
+                          <span>{featureName(run.settings.features)}</span>
+                          <strong>{run.progress}%</strong>
+                        </div>
+                        <div
+                          className="progress-track"
+                          role="progressbar"
+                          aria-label="Training progress"
+                          aria-valuenow={run.progress}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div style={{ width: `${run.progress}%` }} />
+                        </div>
+                        <div className="phase-list">
+                          {[
+                            "loading",
+                            "encoding",
+                            "validation",
+                            "fitting",
+                            "evaluation",
+                          ].map((phase, i) => (
+                            <span
+                              key={phase}
+                              className={
+                                [
+                                  "loading",
+                                  "encoding",
+                                  "validation",
+                                  "fitting",
+                                  "evaluation",
+                                ].indexOf(run.phase) >= i
+                                  ? "done"
+                                  : ""
+                              }
+                            >
+                              {phase === run.phase ? (
+                                <span className="mini-spinner" />
+                              ) : (
+                                <Icon name="check" size={13} />
+                              )}
+                              {
+                                [
+                                  "Load",
+                                  "Encode",
+                                  "Validate",
+                                  "Fit",
+                                  "Evaluate",
+                                ][i]
+                              }
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {failed && (
+                          <div className="alert" role="alert">
+                            <Icon name="info" size={18} />
+                            <span>{run.error}</span>
+                          </div>
+                        )}
+                        <div className="feature-options">
+                          {[
+                            [
+                              "modernbert",
+                              "ModernBERT",
+                              "Meaning, beyond keywords.",
+                              "Frozen text embeddings + a linear classifier",
+                              "layers",
+                            ],
+                            [
+                              "tfidf",
+                              "TF-IDF",
+                              "A fast, lightweight baseline.",
+                              "Word frequencies + a linear classifier",
+                              "bolt",
+                            ],
+                          ].map(([value, title, subtitle, detail, icon]) => (
+                            <label
+                              className={`feature-option ${features === value ? "selected" : ""}`}
+                              key={value}
+                            >
+                              <input
+                                type="radio"
+                                name="features"
+                                value={value}
+                                checked={features === value}
+                                onChange={() => setFeatures(value)}
+                              />
+                              <span className="feature-icon">
+                                <Icon name={icon} size={23} />
+                              </span>
+                              <span>
+                                <strong>
+                                  {title}
+                                  {value === "modernbert" && <em>DEFAULT</em>}
+                                </strong>
+                                <span>{subtitle}</span>
+                                <small>{detail}</small>
+                              </span>
+                              <span className="radio-mark" />
+                            </label>
+                          ))}
+                        </div>
+                        <details className="advanced">
+                          <summary>
+                            Advanced settings <span>OPTIONAL</span>
+                          </summary>
+                          <label className="checkbox-field">
+                            <input
+                              type="checkbox"
+                              checked={offline}
+                              onChange={(e) => setOffline(e.target.checked)}
+                            />
+                            <span>
+                              Use cached encoder only
+                              <small>
+                                Enable after the encoder has been downloaded
+                                once.
+                              </small>
+                            </span>
+                          </label>
+                          <label className="seed-field">
+                            Random seed
+                            <input
+                              className="text-input"
+                              type="number"
+                              min="0"
+                              max="4294967295"
+                              value={seed}
+                              onChange={(e) => setSeed(e.target.value)}
+                            />
+                          </label>
+                        </details>
+                        <div className="train-action">
+                          <span>
+                            <span className="status-dot" /> Training runs
+                            locally on CPU
+                          </span>
+                          <button
+                            className="button primary"
+                            onClick={startTraining}
+                            disabled={Boolean(busy)}
+                          >
+                            <Icon name="play" size={16} />
+                            {busy ||
+                              (failed ? "Retry training" : "Train classifier")}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </section>
+                  <aside className="right-column">
+                    <section className="panel summary-panel">
+                      <div className="panel-heading">
+                        <h2>Your training recipe</h2>
+                        <Icon name="file" size={19} />
+                      </div>
+                      <dl className="recipe">
+                        <div>
+                          <dt>Classifier</dt>
+                          <dd>{name || dataset?.name}</dd>
+                        </div>
+                        <div>
+                          <dt>Examples</dt>
+                          <dd>{dataset?.summary?.messages}</dd>
+                        </div>
+                        <div>
+                          <dt>Labels</dt>
+                          <dd>{dataset?.summary?.labels.length}</dd>
+                        </div>
+                        <div>
+                          <dt>Training / test</dt>
+                          <dd>80% / 20%*</dd>
+                        </div>
+                        <div>
+                          <dt>Regularization</dt>
+                          <dd>Selected automatically</dd>
+                        </div>
+                      </dl>
+                      <p className="muted fine-print">
+                        *Whole groups stay together, so the exact split can
+                        vary. The test examples are kept out of training.
+                      </p>
+                    </section>
+                    <div className="margin-note">
+                      <span>JUST THE HEAD</span>
+                      <p>
+                        The encoder already knows a lot about text. We train
+                        only the final layer that chooses your labels.
+                      </p>
+                      <span className="note-decoration" aria-hidden="true">
+                        ↗
+                      </span>
+                    </div>
+                  </aside>
+                </div>
+              )}
+
+              {stage === "results" && report && (
+                <>
+                  <div className="results-toolbar">
+                    <div className="result-ready">
+                      <span className="status-dot" /> Ready for predictions
+                    </div>
+                    <div>
+                      <a
+                        className="button secondary small"
+                        href={`/api/models/${model.id}/download?file=model.json`}
+                      >
+                        <Icon name="download" size={16} /> Model JSON
+                      </a>
+                      <a
+                        className="button dark small"
+                        href={`/api/models/${model.id}/download`}
+                      >
+                        <Icon name="download" size={16} /> Export classifier
+                      </a>
+                    </div>
+                  </div>
+                  <p className="export-note">
+                    Exports include the small classifier head and reports.
+                    ModernBERT predictions also require its encoder weights.
+                  </p>
+                  <div className="result-metrics">
+                    <div className="metric-card">
+                      <span>ACCURACY</span>
+                      <strong>
+                        {percent(metrics.accuracy)}
+                        <Icon name="arrow" size={25} />
+                      </strong>
+                      <small>Correct predictions on the held-out set</small>
+                    </div>
+                    <div className="metric-card">
+                      <span>MACRO F1</span>
+                      <strong>{metrics.macro_f1.toFixed(3)}</strong>
+                      <small>Equal weight for every label</small>
+                    </div>
+                    <div className="metric-card">
+                      <span>TESTED ON</span>
+                      <strong>
+                        {metricMode === "seed_metrics"
+                          ? report.test.seed_groups
+                          : report.test.messages}
+                        <em>
+                          {metricMode === "seed_metrics" ? "groups" : "texts"}
+                        </em>
+                      </strong>
+                      <small>
+                        {report.train.messages} training texts ·{" "}
+                        {featureName(model.features)}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="results-grid">
+                    <section className="panel performance-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <h2>A closer look</h2>
+                          <p>How well does each label hold up?</p>
+                        </div>
+                        <div className="segmented" aria-label="Evaluation unit">
+                          <button
+                            className={
+                              metricMode === "seed_metrics" ? "selected" : ""
+                            }
+                            onClick={() => setMetricMode("seed_metrics")}
+                          >
+                            By group
+                          </button>
+                          <button
+                            className={
+                              metricMode === "message_metrics" ? "selected" : ""
+                            }
+                            onClick={() => setMetricMode("message_metrics")}
+                          >
+                            By text
+                          </button>
+                        </div>
+                      </div>
+                      <div className="table-scroll">
+                        <table className="performance-table">
+                          <thead>
+                            <tr>
+                              <th>LABEL</th>
+                              <th>PRECISION</th>
+                              <th>RECALL</th>
+                              <th>F1</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Object.entries(metrics.per_class).map(
+                              ([label, values], i) => (
+                                <tr key={label}>
+                                  <td>
+                                    <span
+                                      className="table-dot"
+                                      style={{
+                                        background: COLORS[i % COLORS.length],
+                                      }}
+                                    />
+                                    {label}
+                                  </td>
+                                  <td>{percent(values.precision)}</td>
+                                  <td>{percent(values.recall)}</td>
+                                  <td>
+                                    <strong>{values.f1.toFixed(3)}</strong>
+                                  </td>
+                                </tr>
+                              ),
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <details className="result-details">
+                        <summary>
+                          Confusion matrix <Icon name="plus" size={15} />
+                        </summary>
+                        <p className="muted fine-print">
+                          Rows are actual labels; columns are predicted labels.
+                        </p>
+                        <div className="table-scroll">
+                          <table className="confusion-table">
+                            <thead>
+                              <tr>
+                                <th>Actual ↓ / predicted →</th>
+                                {metrics.confusion_matrix.labels.map(
+                                  (label) => (
+                                    <th key={label}>{label}</th>
+                                  ),
+                                )}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {metrics.confusion_matrix.values.map((row, i) => (
+                                <tr key={i}>
+                                  <th>{metrics.confusion_matrix.labels[i]}</th>
+                                  {row.map((value, j) => (
+                                    <td
+                                      key={j}
+                                      className={i === j ? "diagonal" : ""}
+                                    >
+                                      {value}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
+                      <details className="result-details">
+                        <summary>
+                          Review mistakes{" "}
+                          <span>{report.incorrect_predictions.length}</span>
+                        </summary>
+                        {report.incorrect_predictions.length ? (
+                          <div className="mistake-list">
+                            {report.incorrect_predictions.map((row, i) => (
+                              <div key={i}>
+                                <p>{row.text}</p>
+                                <small>
+                                  Actual: <strong>{row.label}</strong> ·
+                                  Predicted: <strong>{row.prediction}</strong>
+                                </small>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="muted">
+                            No mistakes on this holdout. Try more varied
+                            examples to see how well it generalizes.
+                          </p>
+                        )}
+                      </details>
+                      <div className="small-note evaluation-note">
+                        <Icon name="info" size={16} />
+                        <p>
+                          Results come from a small holdout. They describe these
+                          examples, and can change with a different dataset.
+                        </p>
+                      </div>
+                    </section>
+                    <section className="panel playground-panel">
+                      <div className="panel-heading">
+                        <div>
+                          <span className="eyebrow orange">THE FUN PART</span>
+                          <h2>Give it something new.</h2>
+                        </div>
+                        <Icon name="chat" size={23} />
+                      </div>
+                      <div className="segmented prediction-tabs">
+                        <button
+                          className={!batch ? "selected" : ""}
+                          onClick={() => {
+                            setBatch(false);
+                            setPredictions(null);
+                          }}
+                        >
+                          Single text
+                        </button>
+                        <button
+                          className={batch ? "selected" : ""}
+                          onClick={() => {
+                            setBatch(true);
+                            setPredictions(null);
+                          }}
+                        >
+                          Batch
+                        </button>
+                      </div>
+                      <form onSubmit={predict}>
+                        <label
+                          className="field-label"
+                          htmlFor="prediction-text"
+                        >
+                          {batch
+                            ? "ONE TEXT PER LINE · UP TO 100"
+                            : "TEXT TO CLASSIFY"}
+                        </label>
+                        <textarea
+                          id="prediction-text"
+                          value={text}
+                          onChange={(e) => setText(e.target.value)}
+                          placeholder={
+                            batch
+                              ? "Enter your first text\nEnter another text\nAnd another…"
+                              : "Write or paste a new example here…"
+                          }
+                          rows={5}
+                        />
+                        <button
+                          className="button primary full-width"
+                          disabled={predictionBusy || !text.trim()}
+                        >
+                          {predictionBusy ? (
+                            <>
+                              <span className="mini-spinner" /> Classifying…
+                            </>
+                          ) : (
+                            <>
+                              Classify {batch ? "texts" : "text"}
+                              <Icon name="arrow" size={17} />
+                            </>
+                          )}
+                        </button>
+                      </form>
+                      {predictionError && (
+                        <p className="inline-error" role="alert">
+                          {predictionError}
+                        </p>
+                      )}
+                      <div aria-live="polite">
+                        {predictions?.map((result, i) => (
+                          <div className="prediction-result" key={i}>
+                            {batch && (
+                              <p className="batch-text">{result.text}</p>
+                            )}
+                            <div className="prediction-label">
+                              <span>PREDICTED LABEL</span>
+                              <strong>{result.label}</strong>
+                            </div>
+                            {Object.entries(result.probabilities)
+                              .sort((a, b) => b[1] - a[1])
+                              .map(([label, score]) => (
+                                <div className="score-row" key={label}>
+                                  <div>
+                                    <span>{label}</span>
+                                    <strong>{percent(score)}</strong>
+                                  </div>
+                                  <div className="bar-track">
+                                    <i style={{ width: `${score * 100}%` }} />
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        ))}
+                      </div>
+                      <p className="muted fine-print playground-note">
+                        {predictions
+                          ? "Scores are model probabilities, not calibrated confidence estimates."
+                          : "Try a text the model hasn’t seen. It will choose one of its trained labels."}
+                      </p>
+                    </section>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          <footer className="page-footer">
+            <span>Built for the labels that matter to you.</span>
+            <span>
+              easy classifiers <span className="orange">↗</span>
+            </span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);
