@@ -274,7 +274,20 @@ npm --prefix frontend test
 Install `requirements-dev.txt` to include the in-process HTTP API checks;
 they are skipped when the optional web/test dependencies are absent. The
 interface tests exercise React interactions in a DOM environment without a
-browser or network. With the server running, browser checks use:
+browser or network. To test the built production frontend against the real
+API, background worker, ModernBERT, and TF-IDF without a network port:
+
+```sh
+npm --prefix frontend run test:integration
+```
+
+This requires the ModernBERT encoder to be cached. It uses an isolated workspace
+under `frontend/test-results/integration/`, checks upload, training, evaluation,
+prediction, export/reload, and a backend restart, and writes `report.json` plus
+HTML snapshots there. It uses JSDOM and an in-process ASGI transport over pipes;
+it does not verify browser rendering or mobile layout.
+
+With the server running, browser checks use:
 
 ```sh
 npm --prefix frontend exec -- playwright install chromium

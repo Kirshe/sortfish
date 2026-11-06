@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "test": "node tests/interface.test.mjs",
+    "test:integration": "npm run build && node tests/integration.mjs",
     "test:e2e": "node tests/workflow.mjs"
   },
   "dependencies": {

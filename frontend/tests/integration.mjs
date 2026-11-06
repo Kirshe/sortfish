@@ -1,0 +1,486 @@
+// Real React -> ASGI API -> worker -> saved model, using pipes instead of TCP.
+// This verifies behavior in a DOM; Playwright remains necessary for visual QA.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { createInterface } from "node:readline";
+import { JSDOM, VirtualConsole } from "jsdom";
+
+const root = resolve("..");
+const python =
+  process.env.EASY_CLASSIFIERS_PYTHON || join(root, ".venv/bin/python");
+const output = resolve("test-results/integration");
+await mkdir(output, { recursive: true });
+const workspace = await mkdtemp(join(output, "workspace-"));
+const requests = [];
+const checks = [];
+const pending = new Map();
+let sequence = 0;
+let dom;
+let resolveReady;
+const ready = new Promise((resolve) => {
+  resolveReady = resolve;
+});
+const bridge = spawn(
+  python,
+  ["-B", join(root, "tests/asgi_bridge.py"), "--workspace", workspace],
+  {
+    cwd: root,
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", HF_HUB_OFFLINE: "1" },
+    stdio: ["pipe", "pipe", "inherit"],
+  },
+);
+const lines = createInterface({ input: bridge.stdout });
+lines.on("line", (line) => {
+  if (!line.startsWith("@@EC@@")) {
+    console.log("backend:", line);
+    return;
+  }
+  const data = JSON.parse(line.slice(6));
+  if (data.ready) {
+    resolveReady();
+    return;
+  }
+  const callback = pending.get(data.id);
+  if (!callback) return;
+  pending.delete(data.id);
+  clearTimeout(callback.timer);
+  if (data.error) callback.reject(new Error(data.error));
+  else callback.resolve(data);
+});
+bridge.on("exit", (code) => {
+  for (const callback of pending.values()) {
+    clearTimeout(callback.timer);
+    callback.reject(new Error(`Backend exited: ${code}`));
+  }
+  pending.clear();
+});
+
+function send(message) {
+  const id = ++sequence;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`Timed out: ${JSON.stringify(message).slice(0, 150)}`));
+    }, 125000);
+    pending.set(id, { resolve, reject, timer });
+    bridge.stdin.write(JSON.stringify({ id, ...message }) + "\n");
+  });
+}
+
+async function request(path, options = {}) {
+  const result = await send({
+    path,
+    method: options.method || "GET",
+    body: options.body,
+    headers: options.headers || {},
+  });
+  requests.push({
+    path,
+    method: options.method || "GET",
+    status: result.status,
+  });
+  return new Response(Buffer.from(result.body, "base64"), {
+    status: result.status,
+    headers: result.headers,
+  });
+}
+
+async function waitFor(
+  condition,
+  message = "Interface did not update",
+  timeout = 90000,
+) {
+  const deadline = Date.now() + timeout;
+  while (!condition()) {
+    if (Date.now() > deadline)
+      throw new Error(
+        `${message}\n${dom?.window.document.body.textContent.slice(-2500)}`,
+      );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+function check(name, detail = {}) {
+  checks.push({ name, ...detail });
+  console.log(
+    "PASS",
+    name,
+    Object.keys(detail).length ? JSON.stringify(detail) : "",
+  );
+}
+
+let productionJavaScript;
+let productionStyles;
+const csv = (
+  await readFile(join(root, "examples/support-tickets.csv"), "utf8")
+).replace(/^text,label/, "message,category");
+const errors = [];
+
+async function openUI() {
+  dom?.window.close();
+  const response = await request("/");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", (error) => errors.push(error.message));
+  dom = new JSDOM(html, {
+    url: "http://classifier.test",
+    runScripts: "outside-only",
+    pretendToBeVisual: true,
+    virtualConsole,
+  });
+  if (!productionJavaScript) {
+    const script = dom.window.document.querySelector(
+      'script[type="module"][src]',
+    );
+    const stylesheet = dom.window.document.querySelector(
+      'link[rel="stylesheet"]',
+    );
+    assert.ok(script && stylesheet, "Missing production entry assets");
+    const scriptResponse = await request(script.getAttribute("src"));
+    const stylesheetResponse = await request(stylesheet.getAttribute("href"));
+    assert.equal(scriptResponse.status, 200);
+    assert.equal(stylesheetResponse.status, 200);
+    productionJavaScript = await scriptResponse.text();
+    productionStyles = await stylesheetResponse.text();
+  }
+  const style = dom.window.document.createElement("style");
+  style.textContent = productionStyles;
+  dom.window.document.head.append(style);
+  dom.window.fetch = (path, options) => request(path, options);
+  dom.window.eval(productionJavaScript);
+  await waitFor(() => dom.window.document.querySelector(".drop-zone"));
+  await waitFor(() =>
+    requests.some(
+      (item) => item.path === "/api/workspace" && item.status === 200,
+    ),
+  );
+  return html;
+}
+
+const document = () => dom.window.document;
+function button(text) {
+  const matches = [...document().querySelectorAll("button")].filter((item) =>
+    item.textContent.includes(text),
+  );
+  assert.ok(matches.length, `Missing button: ${text}`);
+  return matches[0];
+}
+function input(selector, value) {
+  const element = document().querySelector(selector);
+  assert.ok(element, `Missing input: ${selector}`);
+  Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(element),
+    "value",
+  ).set.call(element, value);
+  element.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  element.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+}
+async function snapshot(filename) {
+  const copy = document().documentElement.cloneNode(true);
+  const originalFields = document().querySelectorAll("input,textarea,select");
+  copy.querySelectorAll("input,textarea,select").forEach((field, index) => {
+    const original = originalFields[index];
+    if (field.tagName === "TEXTAREA") field.textContent = original.value;
+    else if (field.tagName === "SELECT")
+      [...field.options].forEach((option) => {
+        option.toggleAttribute("selected", option.value === original.value);
+      });
+    else if (field.type !== "file") field.setAttribute("value", original.value);
+  });
+  copy.querySelectorAll("script,link").forEach((element) => element.remove());
+  await writeFile(join(output, filename), "<!doctype html>\n" + copy.outerHTML);
+}
+function assertScores() {
+  const rows = [...document().querySelectorAll(".prediction-result")];
+  assert.ok(rows.length);
+  for (const row of rows) {
+    assert.equal(row.querySelectorAll(".score-row").length, 3);
+    const total = [...row.querySelectorAll(".score-row strong")].reduce(
+      (sum, element) => sum + parseFloat(element.textContent),
+      0,
+    );
+    assert.ok(Math.abs(total - 100) < 0.2, `Probability total: ${total}`);
+  }
+}
+
+async function uploadAndTrain(features) {
+  button("New classifier").click();
+  await waitFor(() => document().querySelector("#project-name"));
+  input("#project-name", `E2E support — ${features}`);
+  const element = document().querySelector("input[type=file]");
+  const file = new File([csv], "support-custom-columns.csv", {
+    type: "text/csv",
+  });
+  Object.defineProperty(element, "files", { value: [file] });
+  element.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await waitFor(() => document().querySelector(".mapping-grid"));
+  input('select[aria-label="Text column"]', "message");
+  input('select[aria-label="Label column"]', "category");
+  button("Validate dataset").click();
+  await waitFor(
+    () => document().querySelector(".ready-note"),
+    "Dataset validation failed",
+  );
+  assert.equal(
+    document().querySelector(".dataset-numbers").textContent.replace(/\s/g, ""),
+    "18EXAMPLES3LABELS18GROUPS",
+  );
+  check(`Upload and validate custom-column CSV (${features})`);
+  if (features === "modernbert") await snapshot("dataset-studio.html");
+  button("Continue to training").click();
+  await waitFor(() => document().querySelector(".feature-options"));
+  document().querySelector(`input[value=${features}]`).click();
+  button("Train classifier").click();
+  await waitFor(
+    () => document().querySelector("[role=progressbar]"),
+    "Training did not start",
+  );
+  // Exercise leaving an active run and returning through the model library.
+  button("Your classifiers").click();
+  await waitFor(() =>
+    [...document().querySelectorAll(".model-card")].some((card) =>
+      card.textContent.includes(`E2E support — ${features}`),
+    ),
+  );
+  [...document().querySelectorAll(".model-card")]
+    .find((card) => card.textContent.includes(`E2E support — ${features}`))
+    .click();
+  await waitFor(
+    () => document().querySelector(".result-metrics"),
+    "Worker did not complete training",
+  );
+  assert.equal(
+    document().querySelectorAll(".performance-table tbody tr").length,
+    3,
+  );
+  const download = document()
+    .querySelector('a[href$="file=model.json"]')
+    .getAttribute("href");
+  const modelResponse = await request(download);
+  assert.equal(modelResponse.status, 200);
+  const artifact = await modelResponse.json();
+  assert.equal(artifact.features.kind, features);
+  assert.deepEqual(artifact.labels, ["billing", "shipping", "technical"]);
+  assert.equal(artifact.head.kind, "multinomial_logistic");
+  check(`Real worker training and results (${features})`, {
+    accuracy: document().querySelector(".metric-card strong").textContent,
+    labels: artifact.labels,
+  });
+  return { id: download.split("/")[3], artifact };
+}
+
+try {
+  await Promise.race([
+    ready,
+    new Promise((_, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("Backend startup timed out")),
+        20000,
+      );
+      timer.unref();
+    }),
+  ]);
+  const html = await openUI();
+  for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^\"]+)"/g)) {
+    const response = await request(match[1]);
+    assert.equal(response.status, 200);
+  }
+  assert.ok((await (await request("/api/health")).json()).worker);
+  check("Built frontend assets and actual background worker startup");
+  const modernbert = await uploadAndTrain("modernbert");
+  button("By text").click();
+  await waitFor(() => button("By text").classList.contains("selected"));
+  button("By group").click();
+  document().querySelector(".result-details").open = true;
+  assert.equal(
+    document().querySelectorAll(".confusion-table tbody tr").length,
+    3,
+  );
+  check("Per-label metrics, evaluation switch, and confusion matrix");
+  input("#prediction-text", "Please send me an invoice.");
+  await waitFor(() => !button("Classify text").disabled);
+  button("Classify text").click();
+  await waitFor(
+    () => document().querySelector(".prediction-result"),
+    "Single prediction did not complete",
+  );
+  assertScores();
+  const singleLabel = document().querySelector(
+    ".prediction-label strong",
+  ).textContent;
+  assert.equal(singleLabel, "billing");
+  check("Single prediction through real ModernBERT", { label: singleLabel });
+  button("Batch").click();
+  input(
+    "#prediction-text",
+    "Please send me an invoice.\nWhere is my parcel?\nThe application keeps crashing.",
+  );
+  await waitFor(() => !button("Classify texts").disabled);
+  button("Classify texts").click();
+  await waitFor(
+    () => document().querySelectorAll(".prediction-result").length === 3,
+    "Batch prediction did not complete",
+  );
+  assertScores();
+  assert.deepEqual(
+    [...document().querySelectorAll(".prediction-label strong")].map(
+      (element) => element.textContent,
+    ),
+    ["billing", "shipping", "technical"],
+  );
+  await snapshot("results-studio.html");
+  check("Batch prediction through real ModernBERT", {
+    labels: ["billing", "shipping", "technical"],
+  });
+  input("#prediction-text", Array(101).fill("Too many examples").join("\n"));
+  button("Classify texts").click();
+  await waitFor(() => document().querySelector(".inline-error"));
+  assert.match(
+    document().querySelector(".inline-error").textContent,
+    /between 1 and 100/,
+  );
+  check("Prediction validation error appears in the interface");
+  const exported = await request(`/api/models/${modernbert.id}/download`);
+  assert.equal(exported.status, 200);
+  const archive = Buffer.from(await exported.arrayBuffer());
+  const exportPath = join(output, "modernbert-classifier.zip");
+  await writeFile(exportPath, archive);
+  const exportProgram = `import json,sys,tempfile,zipfile,torch
+from pathlib import Path
+from easy_classifiers.classifier import Classifier
+torch.set_num_threads(2)
+with tempfile.TemporaryDirectory() as directory:
+ archive=zipfile.ZipFile(sys.argv[1])
+ archive.extractall(directory)
+ model=Classifier(Path(directory)/'model.json',cache_dir=Path('.cache'),offline=True)
+ print(json.dumps({'files':archive.namelist(),'prediction':model.predict(['Please send me an invoice.'])[0]['label']}),flush=True)
+`;
+  const verifiedExport = await new Promise((resolve, reject) => {
+    const child = spawn(python, ["-B", "-u", "-c", exportProgram, exportPath], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "inherit"],
+      env: {
+        ...process.env,
+        PYTHONDONTWRITEBYTECODE: "1",
+        HF_HUB_OFFLINE: "1",
+      },
+    });
+    let stdout = "";
+    child.stdout.on("data", (part) => {
+      stdout += part;
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error("Export reload timed out"));
+    }, 60000);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0)
+        reject(new Error(`Export reload failed: ${code}; ${stdout}`));
+      else {
+        try {
+          resolve(JSON.parse(stdout.trim()));
+        } catch (error) {
+          reject(error);
+        }
+      }
+    });
+  });
+  assert.equal(verifiedExport.prediction, "billing");
+  for (const name of [
+    "model.json",
+    "report.json",
+    "predictions.csv",
+    "split.json",
+  ])
+    assert.ok(verifiedExport.files.includes(name));
+  check("Download export and independently reload the exported model", {
+    files: verifiedExport.files,
+  });
+  dom.window.close();
+  await send({ operation: "restart" });
+  await openUI();
+  button("Your classifiers").click();
+  await waitFor(() =>
+    [...document().querySelectorAll(".model-card")].some((card) =>
+      card.textContent.includes("E2E support — modernbert"),
+    ),
+  );
+  [...document().querySelectorAll(".model-card")]
+    .find((card) => card.textContent.includes("E2E support — modernbert"))
+    .click();
+  await waitFor(() => document().querySelector(".result-metrics"));
+  assert.ok(
+    document()
+      .querySelector('a[href$="file=model.json"]')
+      .getAttribute("href")
+      .includes(modernbert.id),
+  );
+  input("#prediction-text", "Where is my parcel?");
+  await waitFor(() => !button("Classify text").disabled);
+  button("Classify text").click();
+  await waitFor(() => document().querySelector(".prediction-result"));
+  assert.equal(
+    document().querySelector(".prediction-label strong").textContent,
+    "shipping",
+  );
+  check(
+    "Backend restart, fresh UI, saved classifier reopening, and prediction",
+  );
+  await uploadAndTrain("tfidf");
+  input("#prediction-text", "Please send me an invoice.");
+  await waitFor(() => !button("Classify text").disabled);
+  button("Classify text").click();
+  await waitFor(() => document().querySelector(".prediction-result"));
+  assertScores();
+  check("TF-IDF prediction through the same interface");
+  assert.deepEqual(errors, [], "DOM or React errors");
+  const summary = {
+    passed: true,
+    transport:
+      "Real ASGI app over pipes; built production React bundle in JSDOM",
+    mocked_api: false,
+    mocked_training: false,
+    browser_visual_qa: false,
+    workspace,
+    checks,
+    requests,
+  };
+  await writeFile(
+    join(output, "report.json"),
+    JSON.stringify(summary, null, 2),
+  );
+  await rm(join(output, "failure-studio.html"), { force: true });
+  console.log(
+    `\n${checks.length} integration checks passed. Report: ${join(output, "report.json")}`,
+  );
+} catch (error) {
+  if (dom) await snapshot("failure-studio.html");
+  await writeFile(
+    join(output, "report.json"),
+    JSON.stringify(
+      { passed: false, error: error.stack, checks, requests, workspace },
+      null,
+      2,
+    ),
+  );
+  throw error;
+} finally {
+  dom?.window.close();
+  try {
+    await send({ operation: "close" });
+  } catch {}
+  bridge.stdin.end();
+  const timer = setTimeout(() => bridge.kill("SIGTERM"), 5000);
+  timer.unref();
+  await new Promise((resolve) => bridge.on("close", resolve));
+  clearTimeout(timer);
+  lines.close();
+}

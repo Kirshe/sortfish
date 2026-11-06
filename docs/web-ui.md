@@ -133,3 +133,24 @@ prediction, and model downloads. This environment blocked local TCP sockets
 and Chromium startup, so browser/visual QA was not completed here. The build,
 React DOM tests, in-process API tests, and real pretrained ModernBERT worker
 workflow were verified.
+
+A complete production-code integration check also runs without a TCP server:
+
+```sh
+npm --prefix frontend run test:integration
+```
+
+It serves the built frontend assets through the actual ASGI application, runs
+that production JavaScript in JSDOM, and transports requests to the API over
+stdin/stdout. The application's own lifespan starts its real training worker;
+training, inference, and exports use the real code and cached encoder. There
+are no stubbed API responses or model predictions in this test.
+
+The check uploads a CSV with custom column names, trains a three-label
+ModernBERT head, inspects evaluation, predicts single/batch inputs, checks a
+validation error, exports and independently reloads the model, restarts the
+backend, reopens the persisted classifier, and repeats training/prediction with
+TF-IDF. Artifacts, HTML snapshots, and `report.json` are written under
+`frontend/test-results/integration/`. The Python environment needs
+`requirements-dev.txt`, and the encoder must already be cached. This complements
+the browser checks; it does not measure actual layout or browser behavior.
