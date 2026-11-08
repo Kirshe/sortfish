@@ -1,0 +1,121 @@
+import React, { useEffect, useRef, useState } from "react";
+
+export function CodeBlock({ code, language = "python" }) {
+  const [copied, setCopied] = useState(false);
+  return <div className="code-block"><div className="code-heading"><span>{language}</span><button type="button" onClick={async () => {
+    try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { setCopied(false); }
+  }}>{copied ? "Copied" : "Copy"}</button></div><pre><code>{code}</code></pre></div>;
+}
+
+function samples(modelId, origin) {
+  const url = `${origin}/v1/models/${modelId}/predict`;
+  return {
+    cURL: `curl '${url}' \\\n  -H "Authorization: Bearer $EASY_CLASSIFIERS_API_KEY" \\\n  -H 'Content-Type: application/json' \\\n  -d '{"texts": ["Please send me an invoice."]}'`,
+    Python: `import os\nimport requests\n\nresponse = requests.post(\n    "${url}",\n    headers={"Authorization": f"Bearer {os.environ['EASY_CLASSIFIERS_API_KEY']}"},\n    json={"texts": ["Please send me an invoice."]},\n    timeout=60,\n)\nresponse.raise_for_status()\nprint(response.json()["predictions"])`,
+    JavaScript: `// Run on your server to keep your API key private.\nconst response = await fetch(\n  "${url}",\n  {\n    method: "POST",\n    headers: {\n      Authorization: \`Bearer \${process.env.EASY_CLASSIFIERS_API_KEY}\`,\n      "Content-Type": "application/json",\n    },\n    body: JSON.stringify({ texts: ["Please send me an invoice."] }),\n  },\n);\nif (!response.ok) throw new Error(await response.text());\nconsole.log((await response.json()).predictions);`,
+  };
+}
+
+export function ApiSamples({ modelId = "YOUR_MODEL_ID" }) {
+  const [language, setLanguage] = useState("cURL");
+  const code = samples(modelId, window.location.origin);
+  return <><div className="segmented code-tabs" aria-label="Code language">{Object.keys(code).map(value => <button key={value} className={value === language ? "selected" : ""} onClick={() => setLanguage(value)}>{value}</button>)}</div><CodeBlock code={code[language]} language={language} /></>;
+}
+
+export function DeveloperPanel({ model, api, post, rateLimit = 60 }) {
+  const [keys, setKeys] = useState([]);
+  const [keyName, setKeyName] = useState("My application");
+  const [newKey, setNewKey] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState("python");
+  const [exporting, setExporting] = useState(false);
+  const active = useRef(true);
+  useEffect(() => () => { active.current = false; }, []);
+  useEffect(() => {
+    let active = true;
+    api(`/models/${model.id}/keys`).then(data => { if (active) setKeys(current => [...current, ...data.keys.filter(key => !current.some(item => item.id === key.id))]); }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [model.id]);
+  async function createKey(event) {
+    event.preventDefault(); setBusy(true); setError("");
+    try { const key = await post(`/models/${model.id}/keys`, { name: keyName }); setNewKey(key.key); const { key: secret, ...metadata } = key; setKeys(current => [metadata, ...current]); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function revokeKey(key) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/models/${model.id}/keys/${key.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json()).detail || "Could not revoke key");
+      setKeys(current => current.map(item => item.id === key.id ? { ...item, revoked_at: new Date().toISOString() } : item));
+      if (newKey?.startsWith(key.prefix)) setNewKey(null);
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function download(event) {
+    event.preventDefault(); setExporting(true); setError("");
+    try {
+      let job = await post(`/models/${model.id}/exports`, { format });
+      while (job.status === "preparing" && active.current) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (!active.current) return;
+        job = await api(`/exports/${job.id}`);
+      }
+      if (!active.current) return;
+      if (job.status !== "ready") throw new Error(job.error || "Could not prepare export");
+      const anchor = document.createElement("a");
+      anchor.href = job.download_url; anchor.download = `${model.id}-${format}.zip`;
+      document.body.append(anchor); anchor.click(); anchor.remove();
+    } catch (e) { setError(e.message); }
+    finally { setExporting(false); }
+  }
+  return <section className="developer-panel panel" aria-label="Use your classifier">
+    <div className="panel-heading"><div><div className="eyebrow">BUILD WITH IT</div><h2>Use your classifier anywhere</h2><p>Call the API or take a complete copy into your own application.</p></div><a href="/api-reference" className="text-link">API reference ↗</a></div>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <div className="developer-grid"><div className="developer-section">
+      <h3>Call the API</h3><p>Each key can call this classifier only. Keys are shown once and can be revoked at any time.</p>
+      <label className="field-label">Classifier ID<input className="text-input mono" readOnly value={model.id} /></label>
+      <form className="key-form" onSubmit={createKey}><label className="field-label" htmlFor="api-key-name">Key name<input id="api-key-name" className="text-input" value={keyName} onChange={event => setKeyName(event.target.value)} maxLength={80} required /></label><button className="button primary small" disabled={busy || !keyName.trim()}>{busy ? "Working…" : "Create API key"}</button></form>
+      {newKey && <div className="new-key" role="status"><strong>Save your key now. It won’t be shown again.</strong><CodeBlock code={newKey} language="API key" /><button className="text-link" onClick={() => setNewKey(null)}>I’ve saved it · Hide key</button></div>}
+      {keys.length > 0 && <ul className="key-list">{keys.map(key => <li key={key.id}><div><strong>{key.name}</strong><small>{key.prefix}… · {key.revoked_at ? "Revoked" : `${key.request_count || 0} requests`}</small></div>{!key.revoked_at && <button className="text-link revoke-key" disabled={busy} onClick={() => revokeKey(key)}>Revoke</button>}</li>)}</ul>}
+      <p className="muted fine-print">Keep keys on your server. Up to 100 texts per request · {rateLimit} requests per key per minute.</p>
+      <ApiSamples modelId={model.id} />
+    </div><div className="developer-section">
+      <h3>Run it yourself</h3><p>Download all prediction weights, the tokenizer, a standalone loader, and a working example. No connection to this service is needed.</p>
+      <div className="segmented code-tabs" aria-label="Export format">{[["python", "Python bundle"], ["onnx", "ONNX bundle"]].map(([value, title]) => <button key={value} className={value === format ? "selected" : ""} disabled={exporting} onClick={() => setFormat(value)}>{title}</button>)}</div>
+      <p className="bundle-description">{format === "python" ? "A portable folder with standard prediction weights and a Python loader." : "An end-to-end ONNX graph for token inputs, with a tokenizer and an ONNX Runtime loader. Python prediction does not require PyTorch."}</p>
+      <a className={`button dark small ${exporting ? "disabled" : ""}`} href={`/api/models/${model.id}/download?format=${format}`} onClick={exporting ? event => event.preventDefault() : download}>{exporting ? "Preparing download…" : `Download ${format === "python" ? "Python" : "ONNX"} bundle`}</a>
+      <p className="muted fine-print">Complete bundles include prediction weights and can be several hundred MB. The first export may take a few minutes.</p>
+      <CodeBlock language="shell" code={"python -m pip install -r requirements.txt\npython predict.py"} />
+      <CodeBlock code={'from classifier import Classifier\n\nclassifier = Classifier("/path/to/extracted-bundle")\nresults = classifier.predict(["Please send me an invoice."])\nprint(results)'} />
+    </div></div>
+  </section>;
+}
+
+export function ApiReference({ models = [], rateLimit = 60 }) {
+  const [modelId, setModelId] = useState(models[0]?.id || "YOUR_MODEL_ID");
+  return <div className="api-reference"><div className="page-heading"><div><div className="eyebrow">DEVELOPER DOCUMENTATION · V1</div><h1>Your labels.<br />One API call<span className="accent">.</span></h1><p>Use your trained classifiers from any application.</p></div><a className="button secondary" href="/v1/openapi.json" download="openapi.json">Download OpenAPI</a></div>
+    <div className="reference-layout"><aside className="reference-toc"><a href="#quickstart">Quickstart</a><a href="#authentication">Authentication</a><a href="#predict">Predict</a><a href="#models">Classifiers</a><a href="#errors">Limits & errors</a><a href="#exports">Local exports</a></aside><div className="reference-content">
+      <section id="quickstart" className="panel"><h2>Make your first prediction</h2><ol><li>Train a classifier in the Builder.</li><li>Open its results and create an API key under “Use your classifier anywhere”.</li><li>Set EASY_CLASSIFIERS_API_KEY on your server, then run a sample below.</li></ol>
+        {models.length > 0 && <label className="field-label">Use a classifier<select className="text-input" value={modelId} onChange={event => setModelId(event.target.value)}><option value="YOUR_MODEL_ID">Choose a classifier</option>{models.map(model => <option value={model.id} key={model.id}>{model.name}</option>)}</select></label>}
+        <ApiSamples modelId={modelId} />
+      </section>
+      <section id="authentication" className="panel"><h2>Authentication</h2><p>Send your classifier’s API key with every request. Each key grants prediction and metadata access to one classifier. Workspace access tokens are used to manage the workspace; use a classifier API key for these endpoints.</p><CodeBlock language="http" code="Authorization: Bearer YOUR_API_KEY" /><p>Keys are shown once at creation. Store them as server environment variables. Revoke a key from the classifier’s results page to disable it immediately. API keys do not grant training, export, or workspace access.</p></section>
+      <section id="predict" className="panel"><span className="endpoint"><b>POST</b> /v1/models/&#123;model_id&#125;/predict</span><h2>Classify text</h2><p>Send 1–100 nonempty strings. Results preserve input order. Each result chooses one of the labels learned during training.</p><div className="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td>model_id</td><td>string · path</td><td>The classifier ID shown on its results page.</td></tr><tr><td>texts</td><td>string[] · required</td><td>Between 1 and 100 nonempty texts.</td></tr></tbody></table></div>
+        <CodeBlock language="json · example response" code={JSON.stringify({ model_id: modelId, request_id: "b231c8d4479c42af891a1e8a2ab2e445", predictions: [{ text: "Please send me an invoice.", label: "billing", probabilities: { billing: 0.92, shipping: 0.05, technical: 0.03 } }] }, null, 2)} /><p>Labels and scores above are illustrative. Your labels come from your dataset. Probabilities are not calibrated confidence estimates. X-Request-ID identifies a request for troubleshooting.</p>
+      </section>
+      <section id="models" className="panel"><h2>Classifier metadata</h2><span className="endpoint"><b>GET</b> /v1/models</span><p>Returns <code>{'{"models": […]}'}</code> containing the classifier associated with your key.</p><span className="endpoint"><b>GET</b> /v1/models/&#123;model_id&#125;</span><p>Returns the classifier’s ID, name, labels, readiness, token limit, batch limit, and prediction endpoint. A key for another classifier receives 403.</p><CodeBlock language="shell" code={`curl '${window.location.origin}/v1/models' \\\n  -H "Authorization: Bearer $EASY_CLASSIFIERS_API_KEY"`} /></section>
+      <section id="errors" className="panel"><h2>Limits & errors</h2><p>Each key allows {rateLimit} requests per minute. Authenticated requests count toward this limit, including requests with invalid input. Prediction bodies must be at most 256 KB. Inputs exceeding the classifier’s token limit are rejected without truncation.</p><div className="table-scroll"><table><thead><tr><th>Status</th><th>Meaning</th><th>What to do</th></tr></thead><tbody>{[[401,"Missing, invalid, or revoked key","Check your Authorization header."],[403,"Key belongs to another classifier","Use a key created for this classifier."],[404,"Classifier or endpoint not found","Check the path and classifier ID."],[409,"Classifier is not ready","Wait for training to finish."],[410,"Classifier has been retired","Train a new classifier."],[413,"Request body is too large","Send a smaller batch."],[422,"Invalid input or text too long","Check texts and the classifier’s token limit."],[429,"Rate limit exceeded","Wait for the Retry-After number of seconds."],[503,"Prediction temporarily unavailable","Retry with backoff; contact the workspace owner if it persists."]].map(row => <tr key={row[0]}>{row.map((cell, index) => <td key={index}>{cell}</td>)}</tr>)}</tbody></table></div><CodeBlock language="json · error response" code={JSON.stringify({ error: { code: "invalid_api_key", message: "Provide a valid API key in Authorization: Bearer YOUR_API_KEY" }, request_id: "b231c8d4479c42af891a1e8a2ab2e445" }, null, 2)} /></section>
+      <section id="exports" className="panel"><h2>Prefer to run predictions yourself?</h2><p>Open a classifier’s results to download a Python or ONNX bundle. Each contains prediction weights, a tokenizer, requirements.txt, classifier.py, and predict.py. Install the dependencies, then use the same interface for either format.</p><CodeBlock code={'from classifier import Classifier\n\nclassifier = Classifier("/path/to/extracted-bundle")\nprint(classifier.predict(["Your text here"]))'} /><p>The ONNX graph accepts input_ids and attention_mask as int64 arrays with dynamic batch and sequence dimensions. It returns probabilities in the order of labels in classifier.json. Use the included tokenizer and loader to reproduce preprocessing.</p></section>
+    </div></div>
+  </div>;
+}
+
+export function WorkspaceLogin({ post, onAuthenticated }) {
+  const [token, setToken] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return <main className="login-page"><form className="panel" onSubmit={async event => { event.preventDefault(); setBusy(true); setError(""); try { await post("/session", { token }); setToken(""); onAuthenticated(); } catch (e) { setError(e.message); } finally { setBusy(false); } }}><div className="eyebrow">EASY CLASSIFIERS</div><h1>Open your workspace.</h1><p>Enter the workspace access token supplied by your administrator.</p><label className="field-label">Workspace access token<input className="text-input" type="password" autoComplete="current-password" value={token} onChange={event => setToken(event.target.value)} required /></label>{error && <p role="alert" className="inline-error">{error}</p>}<button className="button primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button><a className="text-link" href="/api-reference">Read the API reference ↗</a></form></main>;
+}

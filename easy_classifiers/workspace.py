@@ -1,9 +1,12 @@
 """Persistent datasets and training runs for the local web application."""
 
 import csv
+import hashlib
 import io
 import json
+import secrets
 import sqlite3
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -40,6 +43,22 @@ class Workspace:
                     status TEXT NOT NULL, phase TEXT NOT NULL, progress INTEGER NOT NULL,
                     settings_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
                     error TEXT, result_json TEXT
+                );
+                CREATE TABLE IF NOT EXISTS api_keys (
+                    id TEXT PRIMARY KEY, model_id TEXT NOT NULL, name TEXT NOT NULL,
+                    key_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL,
+                    created_at TEXT NOT NULL, revoked_at TEXT, last_used_at TEXT,
+                    request_count INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS api_usage (
+                    key_id TEXT NOT NULL, minute INTEGER NOT NULL, count INTEGER NOT NULL,
+                    PRIMARY KEY (key_id, minute)
+                );
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS workspace_settings (
+                    name TEXT PRIMARY KEY, value TEXT NOT NULL
                 );
             """)
 
@@ -139,14 +158,14 @@ class Workspace:
             raise ValueError("Give this classifier a name")
         if dataset["summary"] is None:
             raise ValueError("Validate the dataset before starting training")
-        if settings.get("features") not in {"modernbert", "tfidf"}:
-            raise ValueError("Choose ModernBERT or TF-IDF")
-        if not isinstance(settings.get("offline"), bool):
+        if settings.get("features", "modernbert") != "modernbert":
+            raise ValueError("Training method is selected automatically; remove the features setting")
+        if not isinstance(settings.get("offline", False), bool):
             raise ValueError("Offline mode must be true or false")
         seed = settings.get("seed", 42)
         if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
             raise ValueError("Seed must be an integer between 0 and 4294967295")
-        settings = {"features": settings["features"], "offline": settings["offline"], "seed": seed}
+        settings = {"features": "modernbert", "offline": settings.get("offline", False), "seed": seed}
         run_id = uuid.uuid4().hex
         folder = self.directory / "runs" / run_id
         folder.mkdir(parents=True)
@@ -174,7 +193,82 @@ class Workspace:
 
     def runs(self):
         with self.connect() as db:
-            return [self.decode_run(row) for row in db.execute("SELECT * FROM runs ORDER BY created_at DESC")]
+            return [self.decode_run(row) for row in db.execute("SELECT * FROM runs ORDER BY created_at DESC")
+                    if json.loads(row["settings_json"]).get("features") != "tfidf"]
+
+    def create_key(self, model_id, name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+            raise ValueError("Give the key a name of up to 80 characters")
+        secret = "ec_" + secrets.token_urlsafe(32)
+        key_id = uuid.uuid4().hex
+        with self.connect() as db:
+            db.execute("INSERT INTO api_keys (id,model_id,name,key_hash,prefix,created_at) VALUES (?,?,?,?,?,?)",
+                       (key_id, model_id, name.strip(), self.secret_hash(secret), secret[:11], now()))
+        return {**next(key for key in self.keys(model_id) if key["id"] == key_id), "key": secret}
+
+    @staticmethod
+    def secret_hash(secret):
+        return hashlib.sha256(secret.encode()).hexdigest()
+
+    def keys(self, model_id):
+        with self.connect() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id,model_id,name,prefix,created_at,revoked_at,last_used_at,request_count "
+                "FROM api_keys WHERE model_id=? ORDER BY created_at DESC", (model_id,))]
+
+    def revoke_key(self, model_id, key_id):
+        with self.connect() as db:
+            result = db.execute("UPDATE api_keys SET revoked_at=COALESCE(revoked_at,?) WHERE id=? AND model_id=?",
+                                (now(), key_id, model_id))
+            if not result.rowcount:
+                raise KeyError("API key not found")
+
+    def consume_key(self, secret, model_id=None, limit=60):
+        """Authenticate, scope, and rate-limit atomically across server processes."""
+        minute = int(time.time()) // 60
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM api_keys WHERE key_hash=? AND revoked_at IS NULL",
+                             (self.secret_hash(secret),)).fetchone()
+            if row is None:
+                return "unauthorized", None
+            if model_id is not None and row["model_id"] != model_id:
+                return "forbidden", None
+            usage = db.execute("SELECT count FROM api_usage WHERE key_id=? AND minute=?", (row["id"], minute)).fetchone()
+            if usage and usage["count"] >= limit:
+                return "rate_limited", None
+            db.execute("INSERT INTO api_usage VALUES (?,?,1) ON CONFLICT(key_id,minute) DO UPDATE SET count=count+1",
+                       (row["id"], minute))
+            db.execute("UPDATE api_keys SET request_count=request_count+1,last_used_at=? WHERE id=?", (now(), row["id"]))
+            db.execute("DELETE FROM api_usage WHERE minute < ?", (minute - 2,))
+        return "ok", row["model_id"]
+
+    def create_session(self):
+        token = secrets.token_urlsafe(32)
+        with self.connect() as db:
+            db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
+            db.execute("INSERT INTO sessions VALUES (?,?)", (self.secret_hash(token), int(time.time()) + 43200))
+        return token
+
+    def configure_auth(self, secret):
+        """Rotating the workspace token also invalidates existing sessions."""
+        fingerprint = self.secret_hash(secret)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT value FROM workspace_settings WHERE name='auth_fingerprint'").fetchone()
+            if row is None or row["value"] != fingerprint:
+                db.execute("DELETE FROM sessions")
+            db.execute("INSERT INTO workspace_settings VALUES ('auth_fingerprint',?) "
+                       "ON CONFLICT(name) DO UPDATE SET value=excluded.value", (fingerprint,))
+
+    def valid_session(self, token):
+        with self.connect() as db:
+            return db.execute("SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?",
+                              (self.secret_hash(token), int(time.time()))).fetchone() is not None
+
+    def revoke_session(self, token):
+        with self.connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (self.secret_hash(token),))
 
     def update_run(self, run_id, **fields):
         allowed = {"status", "phase", "progress", "error", "result_json"}

@@ -1,6 +1,6 @@
 // Run against a local server: npm run test:e2e
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const baseURL = process.env.EASY_CLASSIFIERS_URL || "http://127.0.0.1:8000";
@@ -25,7 +25,6 @@ try {
     fullPage: true,
   });
   await page.getByRole("button", { name: "Continue to training" }).click();
-  await page.getByRole("radio", { name: /TF-IDF/ }).check();
   await page.getByRole("button", { name: "Train classifier" }).click();
   await page.getByText("Ready for predictions").waitFor({ timeout: 60000 });
   await page.locator("#prediction-text").fill("Please send my invoice.");
@@ -38,11 +37,10 @@ try {
     path: "test-results/results-desktop.png",
     fullPage: true,
   });
-  const downloaded = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Model JSON" }).click();
+  const downloaded = page.waitForEvent("download", { timeout: 180000 });
+  await page.getByRole("link", { name: "Download Python bundle" }).click();
   const download = await downloaded;
-  const artifact = JSON.parse(await readFile(await download.path(), "utf8"));
-  assert.deepEqual(artifact.labels, ["billing", "shipping", "technical"]);
+  assert.match(download.suggestedFilename(), /-python\.zip$/);
   await page.reload();
   await page.getByRole("button", { name: /Your classifiers/ }).click();
   await page

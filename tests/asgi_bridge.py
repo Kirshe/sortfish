@@ -21,18 +21,58 @@ def respond(value):
     print("@@EC@@" + json.dumps(value), flush=True)
 
 
+async def download_to_disk(app, request, destination):
+    """Stream large test downloads without buffering an entire bundle in RAM."""
+    complete = asyncio.Event()
+    received = False
+    status, headers, error_parts = 0, [], []
+
+    async def receive():
+        nonlocal received
+        if not received:
+            received = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await complete.wait()
+        return {"type": "http.disconnect"}
+
+    with Path(destination).open("wb") as handle:
+        async def send(message):
+            nonlocal status, headers
+            if message["type"] == "http.response.start":
+                status, headers = message["status"], message["headers"]
+            elif message["type"] == "http.response.body":
+                if status == 200:
+                    handle.write(message.get("body", b""))
+                else:
+                    error_parts.append(message.get("body", b""))
+                if not message.get("more_body", False):
+                    complete.set()
+
+        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+                 "http_version": "1.1", "method": request.method, "scheme": request.url.scheme,
+                 "path": request.url.path, "raw_path": request.url.raw_path.split(b"?", 1)[0],
+                 "query_string": request.url.query, "root_path": "", "headers": request.headers.raw,
+                 "server": (request.url.host, request.url.port or 80), "client": ("127.0.0.1", 12345)}
+        await app(scope, receive, send)
+    return {"status": status, "saved": status == 200,
+            "headers": {key.decode(): value.decode() for key, value in headers},
+            "body": base64.b64encode(b"".join(error_parts)).decode()}
+
+
 async def main(workspace, cache_dir):
     # Some restricted hosts cannot wake an event loop from worker threads.
     # A regular timer keeps the test transport responsive without patching the
     # app's thread pool, filesystem responses, lifespan, or training worker.
     async def tick():
         while True:
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.001)
 
     timer = asyncio.create_task(tick())
     stack = AsyncExitStack()
+    app = None
 
     async def open_app():
+        nonlocal app
         app = create_app(workspace, cache_dir)
         await stack.enter_async_context(app.router.lifespan_context(app))
         return await stack.enter_async_context(httpx.AsyncClient(
@@ -58,6 +98,13 @@ async def main(workspace, cache_dir):
                         stack = AsyncExitStack()
                         client = await open_app()
                         respond({"id": request_id, "restarted": True})
+                        continue
+                    if request.get("download_to"):
+                        download_request = client.build_request(request.get("method", "GET"), request["path"],
+                                                                headers=request.get("headers", {}))
+                        result = await asyncio.wait_for(download_to_disk(app, download_request, request["download_to"]),
+                                                        timeout=120)
+                        respond({"id": request_id, **result})
                         continue
                     response = await asyncio.wait_for(client.request(
                         request.get("method", "GET"), request["path"],

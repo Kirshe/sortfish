@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
 
 const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
 const PHASES = {
   queued: "Waiting for the training worker",
-  loading: "Loading the frozen encoder",
-  encoding: "Turning your texts into embeddings",
-  validation: "Finding the best linear classifier",
+  loading: "Preparing training",
+  encoding: "Reading your examples",
+  validation: "Finding the best settings",
   fitting: "Training the final classifier",
   evaluation: "Evaluating unseen examples",
   completed: "Your classifier is ready",
@@ -15,8 +16,7 @@ const PHASES = {
   interrupted: "Training was interrupted",
 };
 const percent = (value) => `${(value * 100).toFixed(1)}%`;
-const featureName = (value) =>
-  value === "modernbert" ? "ModernBERT" : "TF-IDF";
+
 
 function Icon({ name, size = 20, ...props }) {
   const paths = {
@@ -85,6 +85,7 @@ async function api(path, options = {}) {
   const data = await response
     .json()
     .catch(() => ({ detail: `Server returned ${response.status}` }));
+  if (response.status === 401 && path !== "/session") window.dispatchEvent(new Event("workspace-expired"));
   if (!response.ok)
     throw new Error(
       typeof data.detail === "string"
@@ -98,7 +99,8 @@ const post = (path, data = {}) =>
 
 function App() {
   const [workspace, setWorkspace] = useState({ runs: [], models: [] });
-  const [stage, setStage] = useState("data");
+  const [stage, setStage] = useState(window.location.pathname === "/api-reference" ? "docs" : "data");
+  const [authenticated, setAuthenticated] = useState(null);
   const [dataset, setDataset] = useState(null);
   const [name, setName] = useState("");
   const [mapping, setMapping] = useState({
@@ -107,7 +109,6 @@ function App() {
     group_id: "",
     id: "",
   });
-  const [features, setFeatures] = useState("modernbert");
   const [offline, setOffline] = useState(false);
   const [seed, setSeed] = useState(42);
   const [run, setRun] = useState(null);
@@ -126,27 +127,29 @@ function App() {
   const navigation = useRef(0);
 
   useEffect(() => {
-    api("/workspace")
-      .then((data) => {
-        setWorkspace(data);
-        setOffline(data.encoder_cached);
-      })
-      .catch((e) =>
-        setError(`Could not connect to the local server. ${e.message}`),
-      );
+    api("/session").then(data => setAuthenticated(data.authenticated))
+      .catch(e => { setError(e.message); setAuthenticated(false); });
+    const changed = () => setStage(window.location.pathname === "/api-reference" ? "docs" : "data");
+    const expired = () => { setAuthenticated(false); setWorkspace({ runs: [], models: [] }); };
+    window.addEventListener("popstate", changed);
+    window.addEventListener("workspace-expired", expired);
+    return () => { window.removeEventListener("popstate", changed); window.removeEventListener("workspace-expired", expired); };
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      api("/workspace")
-        .then(setWorkspace)
-        .catch(() => {});
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!authenticated) return;
+    let active = true;
+    let initialize = true;
+    const refresh = () => api("/workspace").then(data => {
+      if (active) { setWorkspace(data); if (initialize) { setOffline(data.encoder_cached); initialize = false; } }
+    }).catch(e => { if (active) setError(e.message); });
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, [authenticated]);
 
   useEffect(() => {
-    if (!run || !["queued", "running"].includes(run.status)) return;
+    if (!authenticated || !run || !["queued", "running"].includes(run.status)) return;
     let stopped = false;
     const timer = setInterval(async () => {
       try {
@@ -166,7 +169,6 @@ function App() {
           setModel({
             id: next.id,
             name: next.name,
-            features: next.settings.features,
           });
           setStage("results");
         }
@@ -178,10 +180,11 @@ function App() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [run?.id, run?.status]);
+  }, [run?.id, run?.status, authenticated]);
 
   function reset() {
     navigation.current += 1;
+    window.history.pushState({}, "", "/");
     setStage("data");
     setDataset(null);
     setName("");
@@ -270,7 +273,6 @@ function App() {
       const next = await post("/runs", {
         dataset_id: dataset.id,
         name: name || dataset.name,
-        features,
         offline,
         seed: Number(seed),
       });
@@ -307,7 +309,6 @@ function App() {
         if (current !== navigation.current) return;
         receiveDataset(data);
         setName(item.name);
-        setFeatures(item.settings.features);
         setOffline(item.settings.offline);
         setRun(item);
         setStage("train");
@@ -319,7 +320,6 @@ function App() {
         setRun(null);
         setModel({
           ...item,
-          features: item.features || item.settings?.features,
         });
         setReport(result);
         setStage("results");
@@ -359,6 +359,9 @@ function App() {
   const metrics = report?.[metricMode] || report?.seed_metrics;
   const labels = dataset?.summary?.labels || [];
 
+  if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
+  if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
+
   return (
     <div className="app-shell">
       <div className="main-shell">
@@ -381,10 +384,10 @@ function App() {
             </button>
             <nav aria-label="Main navigation">
               <button
-                className={`nav-item ${stage !== "library" ? "active" : ""}`}
-                aria-current={stage !== "library" ? "page" : undefined}
+                className={`nav-item ${!["library", "docs"].includes(stage) ? "active" : ""}`}
+                aria-current={!["library", "docs"].includes(stage) ? "page" : undefined}
                 onClick={() => {
-                  if (stage === "library") reset();
+                  if (["library", "docs"].includes(stage)) reset();
                 }}
               >
                 Builder
@@ -395,6 +398,7 @@ function App() {
                 onClick={() => {
                   navigation.current += 1;
                   setRun(null);
+                  window.history.pushState({}, "", "/");
                   setStage("library");
                   setError("");
                 }}
@@ -407,15 +411,22 @@ function App() {
                   }
                 </span>
               </button>
+              <a href="/api-reference" className={`nav-item ${stage === "docs" ? "active" : ""}`} aria-current={stage === "docs" ? "page" : undefined} onClick={event => {
+                event.preventDefault(); navigation.current += 1; setRun(null); setError("");
+                window.history.pushState({}, "", "/api-reference"); setStage("docs");
+              }}>API reference</a>
               <button className="button secondary header-new" onClick={reset}>
                 <Icon name="plus" size={15} /> New classifier
               </button>
             </nav>
             <div className="workspace-identity">
               <span>
-                <span className="status-dot" /> Personal workspace
+                <span className="status-dot" /> {workspace.hosted ? "Hosted workspace" : "Personal workspace"}
               </span>
-              <span className="avatar" aria-label="Local workspace">
+              {workspace.hosted && authenticated && <button className="text-link" onClick={async () => {
+                await api("/session", { method: "DELETE" }); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); setStage("data");
+              }}>Sign out</button>}
+              <span className="avatar" aria-label="Workspace">
                 EC
               </span>
             </div>
@@ -426,7 +437,7 @@ function App() {
             <span>Workspace</span>
             <span aria-hidden="true">/</span>
             <strong>
-              {stage === "library"
+              {stage === "docs" ? "API reference" : stage === "library"
                 ? "Your classifiers"
                 : stage === "results"
                   ? model?.name
@@ -442,7 +453,7 @@ function App() {
               </button>
             </div>
           )}
-          {stage === "library" ? (
+          {stage === "docs" ? <ApiReference models={[...workspace.runs.filter(item => item.status === "succeeded"), ...workspace.models]} rateLimit={workspace.rate_limit} /> : stage === "library" ? (
             <>
               <div className="page-heading library-heading">
                 <div>
@@ -481,7 +492,6 @@ function App() {
                     </div>
                     <h2>{item.name}</h2>
                     <p>
-                      {featureName(item.features || item.settings?.features)} ·{" "}
                       {item.result?.labels?.length ||
                         item.labels?.length ||
                         "—"}{" "}
@@ -523,7 +533,7 @@ function App() {
                   </h1>
                   <p>
                     {stage === "results"
-                      ? `${model?.name} · ${featureName(model?.features)} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
+                      ? `${model?.name} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
                       : "A few labeled examples. A classifier that knows what matters to you."}
                   </p>
                 </div>
@@ -891,7 +901,7 @@ function App() {
                     <div className="margin-note">
                       <strong>A small model. Your own categories.</strong>
                       <p>
-                        The text encoder already understands language. Your
+                        Your examples teach the classifier what matters. Your
                         examples teach it which labels to choose.
                       </p>
                     </div>
@@ -927,11 +937,11 @@ function App() {
                         <h3>{PHASES[run.phase]}</h3>
                         <p>
                           {run.phase === "encoding" || run.phase === "loading"
-                            ? "The first encoder download can take a few minutes."
-                            : "Only the linear classifier weights are being trained."}
+                            ? "The first setup can take a few minutes."
+                            : "Learning the patterns in your examples."}
                         </p>
                         <div className="progress-label">
-                          <span>{featureName(run.settings.features)}</span>
+                          <span>Automatic training</span>
                           <strong>{run.progress}%</strong>
                         </div>
                         <div
@@ -992,48 +1002,9 @@ function App() {
                             <span>{run.error}</span>
                           </div>
                         )}
-                        <div className="feature-options">
-                          {[
-                            [
-                              "modernbert",
-                              "ModernBERT",
-                              "Meaning, beyond keywords.",
-                              "Frozen text embeddings + a linear classifier",
-                              "layers",
-                            ],
-                            [
-                              "tfidf",
-                              "TF-IDF",
-                              "A fast, lightweight baseline.",
-                              "Word frequencies + a linear classifier",
-                              "bolt",
-                            ],
-                          ].map(([value, title, subtitle, detail, icon]) => (
-                            <label
-                              className={`feature-option ${features === value ? "selected" : ""}`}
-                              key={value}
-                            >
-                              <input
-                                type="radio"
-                                name="features"
-                                value={value}
-                                checked={features === value}
-                                onChange={() => setFeatures(value)}
-                              />
-                              <span className="feature-icon">
-                                <Icon name={icon} size={23} />
-                              </span>
-                              <span>
-                                <strong>
-                                  {title}
-                                  {value === "modernbert" && <em>DEFAULT</em>}
-                                </strong>
-                                <span>{subtitle}</span>
-                                <small>{detail}</small>
-                              </span>
-                              <span className="radio-mark" />
-                            </label>
-                          ))}
+                        <div className="training-summary">
+                          <span className="feature-icon"><Icon name="layers" size={23} /></span>
+                          <div><h3>Ready to learn your labels</h3><p>We choose the training settings automatically and test your classifier on examples it hasn’t seen.</p></div>
                         </div>
                         <details className="advanced">
                           <summary>
@@ -1046,10 +1017,9 @@ function App() {
                               onChange={(e) => setOffline(e.target.checked)}
                             />
                             <span>
-                              Use cached encoder only
+                              Use downloaded prediction files only
                               <small>
-                                Enable after the encoder has been downloaded
-                                once.
+                                Enable after the first training run has downloaded the required files.
                               </small>
                             </span>
                           </label>
@@ -1067,8 +1037,7 @@ function App() {
                         </details>
                         <div className="train-action">
                           <span>
-                            <span className="status-dot" /> Training runs
-                            locally on CPU
+                            <span className="status-dot" /> Training runs in your workspace
                           </span>
                           <button
                             className="button primary"
@@ -1117,10 +1086,9 @@ function App() {
                       </p>
                     </section>
                     <div className="margin-note">
-                      <strong>Just the classifier learns.</strong>
+                      <strong>Your examples set the rules.</strong>
                       <p>
-                        The encoder stays frozen. Only the final layer that
-                        chooses your labels is trained.
+                        Training learns how to recognize your labels. You can review mistakes, try new texts, and use the result in your app.
                       </p>
                     </div>
                   </aside>
@@ -1133,25 +1101,8 @@ function App() {
                     <div className="result-ready">
                       <span className="status-dot" /> Ready for predictions
                     </div>
-                    <div>
-                      <a
-                        className="button secondary small"
-                        href={`/api/models/${model.id}/download?file=model.json`}
-                      >
-                        <Icon name="download" size={16} /> Model JSON
-                      </a>
-                      <a
-                        className="button dark small"
-                        href={`/api/models/${model.id}/download`}
-                      >
-                        <Icon name="download" size={16} /> Export classifier
-                      </a>
-                    </div>
+                    <a className="button secondary small" href="#use-classifier">Use in your app <Icon name="arrow" size={16} /></a>
                   </div>
-                  <p className="export-note">
-                    Exports include the small classifier head and reports.
-                    ModernBERT predictions also require its encoder weights.
-                  </p>
                   <div className="result-metrics">
                     <div className="metric-card">
                       <span>ACCURACY</span>
@@ -1177,8 +1128,7 @@ function App() {
                         </em>
                       </strong>
                       <small>
-                        {report.train.messages} training texts ·{" "}
-                        {featureName(model.features)}
+                        {report.train.messages} training texts
                       </small>
                     </div>
                   </div>
@@ -1415,14 +1365,14 @@ function App() {
                       </p>
                     </section>
                   </div>
+                  <div id="use-classifier"><DeveloperPanel key={model.id} model={model} api={api} post={post} rateLimit={workspace.rate_limit} /></div>
                 </>
               )}
             </>
           )}
           <footer className="page-footer">
             <span>
-              <span className="status-dot" /> Your data stays in your local
-              workspace.
+              <span className="status-dot" /> Your classifiers stay in your workspace.
             </span>
             <span>easy classifiers · Studio</span>
           </footer>

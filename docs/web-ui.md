@@ -1,156 +1,65 @@
-# Local web application
+# Workspace architecture
 
-The Studio design is the active React/Vite interface: a wide workspace, horizontal
-navigation, cobalt accents, and a contextual summary beside each workflow step.
-The standalone design study is retained in `designs/01-studio.html`.
+The React/Vite Studio connects to a Starlette API. A separate serial worker trains classifiers. SQLite stores datasets, runs, sessions, API-key hashes, and rate-limit buckets. Files store immutable training snapshots and prediction artifacts.
 
-The frontend connects to a Python Starlette API, sharing the existing
-CSV validation, grouped splits, training, and `Classifier` inference code. The
-server owns one serial training worker in a separate Python process. SQLite
-stores datasets and runs; local files store raw/normalized CSVs and artifacts.
-
-Starlette is the ASGI foundation used by FastAPI. This implementation uses it
-directly to keep the API dependencies small. It serves the production frontend
-and API from one origin. See [Starlette's documentation](https://starlette.dev/)
-and [Vite's guide](https://vite.dev/guide/) for the underlying tools.
-
-## Start
-
-From the project root:
+## Development
 
 ```sh
-uv pip install --python .venv/bin/python -r requirements-web.txt
+uv pip install --python .venv/bin/python -r requirements-export.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
 .venv/bin/python -m easy_classifiers serve
 ```
 
-Open http://127.0.0.1:8000. For development, run `npm --prefix frontend run dev`
-in another terminal; Vite proxies API requests to the Python server on port 8000.
+For frontend development, run `npm --prefix frontend run dev` while the Python service runs on port 8000. Vite proxies `/api` and `/v1` requests. Production serves the built UI, API reference, and prediction endpoints from the same origin.
 
-## Workflow
+## Lifecycle
 
-1. Name a classifier, upload a CSV, and select its text/label columns. Optional
-   ID and group columns keep related examples together. An example dataset can
-   be loaded instead.
-2. Validate the dataset. Review the preview, class counts, and independent group
-   counts. Identical texts share generated groups; grouping does not remove rows.
-3. Choose frozen ModernBERT embeddings or TF-IDF and start training. Seed and
-   offline mode are available under advanced settings. Device is CPU, batch size
-   8, and PyTorch thread count 2 in this initial web version.
-4. Review accuracy, macro-F1, per-class metrics, confusion matrix, and mistakes.
-   Switch between evaluation by group and by text. The saved head is trained
-   only on the training partition, matching these reports.
-5. Try new text or a batch of up to 100 texts, one per line.
-6. Download the model JSON or an archive with the head, reports, test predictions,
-   and split manifest when available. The encoder weights are not part of the
-   download and must be available for ModernBERT inference.
+Training returns a run ID immediately. The worker claims queued jobs transactionally, reports progress, and writes results. Leaving the page does not interrupt training. On restart, interrupted jobs are marked failed and may be retried. Training uses downloaded prediction files and caches text representations.
 
-## Architecture
+Inference runs in a thread pool with serialized model access. The server keeps one classifier in memory between requests. Training has its own prediction instance in the worker process. Run one application server per workspace.
 
-```mermaid
-flowchart LR
-    Browser[React browser UI] --> API[Starlette API]
-    API --> DB[(SQLite: datasets and runs)]
-    API --> Files[Dataset snapshots and model artifacts]
-    Worker[Serial Python worker] --> DB
-    Worker --> Core[Existing embedding and training pipeline]
-    Core --> Files
-    API --> Inference[Loaded classifier for predictions]
-    Inference --> Files
-```
+Exports are prepared in a thread pool, serialized within the server process, and cached by artifact hash. ZIP files are streamed from disk. A Python export includes local weights; an ONNX export includes an end-to-end prediction graph and is checked against Python predictions at multiple batch and sequence lengths. Both include a standalone runtime, tokenizer, examples, and dependency requirements.
 
-The server starts its worker during ASGI lifespan and terminates it on shutdown.
-Run one server per workspace. The default workspace is `.web/`; cache defaults
-to `.cache/`. Both paths are configurable through `serve`.
+## Private workspace routes
 
-Training returns a run ID immediately. The worker claims queued jobs
-transactionally, reports phase/progress through explicit pipeline callbacks,
-and persists results or failure details. Each run receives an immutable copy of
-the normalized dataset in its own directory. Browser polling follows progress;
-leaving the current view does not stop training. A restarted worker marks
-interrupted runs as failed, and the interface allows a new run using the same
-dataset and settings. Cached embeddings can be reused.
+Hosted deployments require a workspace access token for all `/api/` routes except `/api/health` and the session handshake. Browser login creates a 12-hour HttpOnly session cookie. Non-browser administration may send the workspace access token as a bearer token. Unsafe cross-origin workspace requests are rejected.
 
-Inference executes in a thread pool with serialized model access. One classifier
-is held in memory between requests; selecting a different classifier replaces
-that cached instance. Training and inference have separate encoder instances
-because they run in separate processes.
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Server and worker status. |
+| GET / POST / DELETE | `/api/session` | Read auth status, sign in, or revoke the browser session. |
+| GET | `/api/workspace` | Runs, included classifiers, configuration, and examples. |
+| POST | `/api/datasets` | Upload `{name, filename, csv}`. |
+| GET | `/api/datasets/{id}` | Dataset and validation summary. |
+| POST | `/api/datasets/{id}/validate` | Map text, label, and optional identity columns. |
+| POST | `/api/examples/{id}` | Load an included dataset. |
+| POST | `/api/runs` | Queue `{dataset_id, name?, offline?, seed?}`. |
+| GET | `/api/runs/{id}` | Training progress and outcome. |
+| GET | `/api/models/{id}/report` | Evaluation report. |
+| POST | `/api/models/{id}/predict` | Browser prediction preview. |
+| POST | `/api/models/{id}/exports` | Prepare a bundle in the background with `{format}`. |
+| GET | `/api/exports/{export_id}` | Read preparation status and the final download URL. |
+| GET | `/api/models/{id}/download?format=python` | Complete Python bundle. |
+| GET | `/api/models/{id}/download?format=onnx` | Complete ONNX bundle. |
+| GET | `/api/models/{id}/download?file=report.json` | Individual evaluation artifact; allowlisted filenames only. |
+| GET / POST | `/api/models/{id}/keys` | List keys or create `{name}`. The secret is returned only on creation. |
+| DELETE | `/api/models/{id}/keys/{key_id}` | Revoke a classifier key. |
 
-## HTTP API
+## Public prediction API
 
-All routes are prefixed by `/api`. JSON requests are used throughout, including
-CSV uploads as UTF-8 strings. Generated IDs determine file locations.
+The versioned `/v1/models` endpoints require a classifier API key, including on a local deployment. Keys are scoped to one classifier. Rate limits use SQLite transactions, persist across restarts, and apply before inference. `/api-reference` and `/v1/openapi.json` are public. See [the API reference](api-reference.md) and [hosting instructions](hosting.md).
 
-| Route | Purpose |
-| --- | --- |
-| `GET /health` | Server and worker status. |
-| `GET /workspace` | Saved runs, included models/examples, and encoder cache availability. |
-| `POST /datasets` | Upload `{name, filename, csv}`; return columns and preview. |
-| `GET /datasets/{id}` | Retrieve a dataset and validation summary. |
-| `POST /datasets/{id}/validate` | Map `{text, label, group_id?, id?}` to CSV column names. |
-| `POST /examples/{id}` | Load and validate `support-tickets` or `credit-debit`. |
-| `POST /runs` | Queue `{dataset_id, name?, features, offline, seed?}`. |
-| `GET /runs/{id}` | State, phase, progress, settings, error, and result summary. |
-| `GET /models/{id}/report` | Full evaluation report for a completed run or included model. |
-| `POST /models/{id}/predict` | Classify `{texts: ["..."]}`. |
-| `GET /models/{id}/download` | ZIP with artifacts; `?file=model.json` downloads an individual file. |
+Earlier lexical classifiers remain readable by the internal Python artifact loader, but are retired from the workspace, training CLI, and public API. Internal encoder identity remains in machine-readable artifacts so prediction is reproducible; it is not a user-facing training choice.
 
-Training states are `queued`, `running`, `succeeded`, and `failed`. Included
-model IDs are `example-modernbert` and `example-tfidf`. For completed training
-runs, the model ID is the run ID.
-
-Uploads are limited to 5 MB and 20,000 rows. Validation requires at least two
-labels and enough independent groups per label for the default holdout and
-training-only cross-validation. Expected input errors return JSON `detail`
-messages. Unfinished models cannot be used for prediction or export.
-
-## Verification
+## Checks
 
 ```sh
-uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests -v
 npm --prefix frontend test
-npm --prefix frontend run build
-```
-
-The Python checks include the in-process HTTP upload/train/predict/export
-workflow, snapshots, input errors, and persisted failures. React DOM tests
-cover CSV mapping, completion transitions, batch predictions, request races,
-validation errors, saved classifiers, and escaped label rendering.
-
-For a real browser with the server running:
-
-```sh
-npm --prefix frontend exec -- playwright install chromium
-npm --prefix frontend run test:e2e
-```
-
-Set `EASY_CLASSIFIERS_URL` to test another port, or
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. The script
-captures desktop/mobile screenshots and checks horizontal overflow, reload,
-prediction, and model downloads. This environment blocked local TCP sockets
-and Chromium startup, so browser/visual QA was not completed here. The build,
-React DOM tests, in-process API tests, and real pretrained ModernBERT worker
-workflow were verified.
-
-A complete production-code integration check also runs without a TCP server:
-
-```sh
 npm --prefix frontend run test:integration
 ```
 
-It serves the built frontend assets through the actual ASGI application, runs
-that production JavaScript in JSDOM, and transports requests to the API over
-stdin/stdout. The application's own lifespan starts its real training worker;
-training, inference, and exports use the real code and cached encoder. There
-are no stubbed API responses or model predictions in this test.
+Python checks cover grouped evaluation, frozen prediction weights, binary and multiclass training, standalone export reloads, dynamic ONNX predictions, workspace authentication, model scope, revocation, persistence, limits, and API responses. Interface checks use a DOM environment. The integration check exercises the built production frontend, real worker, cached prediction files, exports, and restart through an in-process ASGI transport.
 
-The check uploads a CSV with custom column names, trains a three-label
-ModernBERT head, inspects evaluation, predicts single/batch inputs, checks a
-validation error, exports and independently reloads the model, restarts the
-backend, reopens the persisted classifier, and repeats training/prediction with
-TF-IDF. Artifacts, HTML snapshots, and `report.json` are written under
-`frontend/test-results/integration/`. The Python environment needs
-`requirements-dev.txt`, and the encoder must already be cached. This complements
-the browser checks; it does not measure actual layout or browser behavior.
+For browser rendering checks, start the service and run `npm --prefix frontend run test:e2e`. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an existing browser. Artifacts are saved under `frontend/test-results/`.

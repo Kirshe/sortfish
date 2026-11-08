@@ -1,0 +1,4 @@
+-r requirements-web.txt
+onnx>=1.17,<2
+onnxscript>=0.3,<1
+onnxruntime>=1.20,<2

@@ -1,4 +1,5 @@
 import io
+import asyncio
 import json
 import tempfile
 import unittest
@@ -16,19 +17,37 @@ except ImportError:
 
 from easy_classifiers.web_worker import execute_run
 from easy_classifiers.workspace import Workspace
+import test_pipeline as pipeline_fixtures
 
 
 @unittest.skipIf(create_app is None, "Install requirements-web.txt to test the web API")
 class WebTests(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        pipeline_fixtures.EncoderTests.setUpClass()
+        cls.encoder = pipeline_fixtures.EncoderTests.encoder
+
+    @classmethod
+    def tearDownClass(cls):
+        pipeline_fixtures.EncoderTests.tearDownClass()
+
     async def asyncSetUp(self):
+        async def heartbeat():
+            while True:
+                await asyncio.sleep(0.01)
+        self.heartbeat = asyncio.create_task(heartbeat())
         torch.set_num_threads(2)
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)
-        self.app = create_app(self.directory, start_worker=False)
+        self.app = create_app(self.directory, cache_dir=self.directory / "cache", start_worker=False)
+        self.encoder_patch = patch("easy_classifiers.web_worker.FrozenEncoder", return_value=self.encoder)
+        self.encoder_patch.start()
         self.workspace = self.app.state.workspace
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://test")
 
     async def asyncTearDown(self):
+        self.heartbeat.cancel()
+        self.encoder_patch.stop()
         await self.client.aclose()
         self.temp.cleanup()
 
@@ -38,7 +57,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         dataset = example.json()
         self.assertEqual(dataset["summary"]["messages"], 18)
         response = await self.client.post("/api/runs", json={"dataset_id": dataset["id"], "name": "My routing model",
-                                                             "features": "tfidf", "offline": True})
+                                                             "features": "modernbert", "offline": True})
         self.assertEqual(response.status_code, 202)
         run = response.json()
         self.assertEqual(run["name"], "My routing model")
@@ -61,13 +80,24 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["predictions"]), 2)
         self.assertEqual(set(response.json()["predictions"][0]["probabilities"]), {"billing", "shipping", "technical"})
-        download = await self.client.get(f"/api/models/{run['id']}/download")
+        job = (await self.client.post(f"/api/models/{run['id']}/exports", json={"format": "python"})).json()
+        for _ in range(1000):
+            status = (await self.client.get(f"/api/exports/{job['id']}")).json()
+            if status["status"] != "preparing":
+                break
+            await asyncio.sleep(0.01)
+        self.assertEqual(status["status"], "ready", status)
+        duplicate = (await self.client.post(f"/api/models/{run['id']}/exports", json={"format": "python"})).json()
+        self.assertEqual(duplicate["id"], job["id"])
+        download = await self.client.get(status["download_url"])
         self.assertEqual(download.status_code, 200)
         with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
             artifact = json.loads(archive.read("model.json"))
             self.assertEqual(artifact["labels"], ["billing", "shipping", "technical"])
             self.assertIn("predictions.csv", archive.namelist())
-            self.assertIn("Encoder", archive.read("README.txt").decode())
+            self.assertIn("classifier.py", archive.namelist())
+            self.assertIn("encoder/model.safetensors", archive.namelist())
+            self.assertIn("predict.py", archive.namelist())
         persisted = Workspace(self.directory).run(run["id"])
         self.assertEqual(persisted["status"], "succeeded")
 
@@ -80,7 +110,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post(f"/api/datasets/{dataset['id']}/validate", json=mapping)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["summary"]["labels"], ["ham", "spam"])
-        run = self.workspace.create_run(dataset["id"], {"features": "tfidf", "offline": True})
+        run = self.workspace.create_run(dataset["id"], {"features": "modernbert", "offline": True})
         snapshot = self.workspace.run_folder(run["id"]) / "data.csv"
         original = snapshot.read_bytes()
         (self.workspace.dataset_folder(dataset["id"]) / "data.csv").write_text("changed")
@@ -101,13 +131,13 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_training_and_prediction_requests_are_rejected(self):
         dataset = (await self.client.post("/api/examples/support-tickets")).json()
-        for settings in [{"features": "unknown", "offline": True}, {"features": "tfidf", "offline": "yes"},
-                         {"features": "tfidf", "offline": True, "seed": -1},
-                         {"features": "tfidf", "offline": True, "seed": 1.5}]:
+        for settings in [{"features": "unknown", "offline": True}, {"features": "modernbert", "offline": "yes"},
+                         {"features": "modernbert", "offline": True, "seed": -1},
+                         {"features": "modernbert", "offline": True, "seed": 1.5}]:
             response = await self.client.post("/api/runs", json={"dataset_id": dataset["id"], **settings})
             self.assertEqual(response.status_code, 422)
         for texts in [[], [""], "text", [None], ["x"] * 101]:
-            response = await self.client.post("/api/models/example-tfidf/predict", json={"texts": texts})
+            response = await self.client.post("/api/models/example-classifier/predict", json={"texts": texts})
             self.assertEqual(response.status_code, 422)
         response = await self.client.post("/api/datasets", content="[]")
         self.assertEqual(response.status_code, 422)
@@ -115,7 +145,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_models_and_download_paths_are_rejected(self):
         response = await self.client.get("/api/models/not-a-model/report")
         self.assertEqual(response.status_code, 404)
-        response = await self.client.get("/api/models/example-tfidf/download", params={"file": "../../requirements.txt"})
+        response = await self.client.get("/api/models/example-classifier/download", params={"file": "../../requirements.txt"})
         self.assertEqual(response.status_code, 404)
         self.assertEqual((await self.client.get("/api/workspace")).json()["runs"], [])
         self.assertEqual((await self.client.get("/api/health")).status_code, 200)
@@ -128,7 +158,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             execute_run(self.workspace, run, self.directory / "cache")
         self.assertEqual(self.workspace.run(run["id"])["status"], "failed")
         self.assertIn("not cached", self.workspace.run(run["id"])["error"])
-        pending = self.workspace.create_run(dataset["id"], {"features": "tfidf", "offline": True})
+        pending = self.workspace.create_run(dataset["id"], {"features": "modernbert", "offline": True})
         self.assertEqual(self.workspace.claim_run()["id"], pending["id"])
         self.assertIsNone(self.workspace.claim_run())
         self.workspace.recover_interrupted()

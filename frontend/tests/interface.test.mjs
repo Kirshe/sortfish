@@ -64,7 +64,7 @@ const queued = {
   status: "queued",
   phase: "queued",
   progress: 0,
-  settings: { features: "tfidf", offline: true },
+  settings: { features: "modernbert", offline: true },
 };
 
 async function waitFor(fn, message = "UI did not update") {
@@ -88,7 +88,8 @@ function setup(handler) {
   dom.window.fetch = async (url, options = {}) => {
     const payload = options.body ? JSON.parse(options.body) : undefined;
     calls.push({ url, payload });
-    const result = await handler(url, payload);
+    const result = url === "/api/session" ? { required: false, authenticated: true }
+      : url.endsWith("/keys") && !payload ? { keys: [] } : await handler(url, payload, options);
     return {
       ok: !result.error,
       status: result.error ? 422 : 200,
@@ -133,7 +134,7 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
       return dataset;
     }
     if (url === "/api/runs") {
-      assert.equal(payload.features, "tfidf");
+      assert.equal(payload.features, undefined);
       return queued;
     }
     if (url === "/api/runs/run-1")
@@ -174,8 +175,8 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
     ui.button("Validate dataset").click();
     await waitFor(() => ui.document.querySelector(".ready-note"));
     ui.button("Continue to training").click();
-    await waitFor(() => ui.document.querySelector(".feature-options"));
-    ui.document.querySelector("input[value=tfidf]").click();
+    await waitFor(() => ui.document.querySelector(".training-summary"));
+    assert.doesNotMatch(ui.document.body.textContent, /ModernBERT|TF-IDF/);
     ui.button("Train classifier").click();
     await waitFor(() => ui.document.querySelector("[role=progressbar]"));
     await waitFor(
@@ -202,15 +203,12 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
         .length,
       2,
     );
-    assert.equal(
-      ui.document
-        .querySelector('a[href$="file=model.json"]')
-        .getAttribute("href"),
-      "/api/models/run-1/download?file=model.json",
-    );
-    assert.ok(
-      ui.document.querySelector('a[href="/api/models/run-1/download"]'),
-    );
+    assert.ok(ui.document.querySelector('a[href="/api/models/run-1/download?format=python"]'));
+    assert.match(ui.document.querySelector(".developer-panel").textContent, /Create API key/);
+    ui.button("ONNX bundle").click();
+    await waitFor(() => ui.document.querySelector('a[href="/api/models/run-1/download?format=onnx"]'));
+    assert.match(ui.document.querySelector(".developer-panel").textContent, /from classifier import Classifier/);
+    assert.ok([...ui.document.querySelectorAll(".code-block code")].some(code => code.textContent === "python -m pip install -r requirements.txt\npython predict.py"));
   } finally {
     ui.dom.window.close();
   }
@@ -309,4 +307,46 @@ test("saved classifiers reopen from the library and display escaped label text",
   } finally {
     ui.dom.window.close();
   }
+});
+
+
+test("API reference is reachable and documents authentication, errors, and exports", async () => {
+  const ui = setup(async url => url === "/api/workspace" ? { runs: [], models: [] } : report);
+  try {
+    await waitFor(() => ui.document.querySelector('a[href="/api-reference"]'));
+    ui.document.querySelector('a[href="/api-reference"]').click();
+    await waitFor(() => ui.document.querySelector(".api-reference"));
+    assert.equal(ui.dom.window.location.pathname, "/api-reference");
+    assert.match(ui.document.body.textContent, /Authorization: Bearer/);
+    assert.match(ui.document.body.textContent, /Retry-After/);
+    assert.ok(ui.document.querySelector('a[href="/v1/openapi.json"]'));
+    assert.doesNotMatch(ui.document.body.textContent, /ModernBERT|TF-IDF/);
+  } finally { ui.dom.window.close(); }
+});
+
+
+test("classifier keys are shown once and can be revoked from the UI", async () => {
+  const key = { id: "key-1", name: "My application", prefix: "ec_test_pre", key: "ec_test_private_key_that_is_only_shown_once", request_count: 0 };
+  const ui = setup(async (url, payload, options) => {
+    if (url === "/api/workspace") return { runs: [{ ...queued, status: "succeeded", result: { metrics, labels: classes } }], models: [] };
+    if (url.endsWith("/report")) return report;
+    if (url.endsWith("/keys") && payload) { assert.equal(payload.name, "My application"); return key; }
+    if (url.endsWith("/keys/key-1")) { assert.equal(options.method, "DELETE"); return {}; }
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".nav-count")?.textContent === "1");
+    ui.button("Your classifiers").click();
+    await waitFor(() => ui.document.querySelector(".model-card"));
+    ui.document.querySelector(".model-card").click();
+    await waitFor(() => ui.document.querySelector(".developer-panel"));
+    ui.button("Create API key").click();
+    await waitFor(() => ui.document.querySelector(".new-key"));
+    assert.match(ui.document.querySelector(".new-key").textContent, /ec_test_private_key/);
+    ui.button("I’ve saved it").click();
+    await waitFor(() => !ui.document.querySelector(".new-key"));
+    assert.ok(!ui.document.body.textContent.includes(key.key));
+    ui.button("Revoke").click();
+    await waitFor(() => ui.document.querySelector(".key-list").textContent.includes("Revoked"));
+  } finally { ui.dom.window.close(); }
 });

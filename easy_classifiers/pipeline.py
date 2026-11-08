@@ -140,7 +140,7 @@ def save_result(folder, artifact, report, predictions):
         writer.writeheader()
         writer.writerows(predictions)
     results = report["seed_metrics"]
-    lines = [f"# {report['features']} evaluation", "",
+    lines = ["# Classifier evaluation", "",
              f"Train: {report['train']['messages']} messages, {report['train']['seed_groups']} seed groups.",
              f"Test: {report['test']['messages']} messages, {report['test']['seed_groups']} seed groups.", "",
              "Metrics below average predictions within each held-out seed group.", "",
@@ -169,14 +169,11 @@ def train(args):
         raise ValueError("Output directory has a different dataset/split; choose a new --out directory")
     write_json(split_path, manifest)
     print(f"Split: {len(train_indices)} training / {len(test_indices)} test messages; seed groups stay together.", flush=True)
-    modes = ["tfidf", "modernbert"] if args.features == "both" else [args.features]
-    for kind in modes:
-        print(f"Training {kind}...", flush=True)
-        encoder = FrozenEncoder(args.model_id, args.revision, args.cache_dir, args.offline, args.device) if kind == "modernbert" else None
-        artifact, report, predictions = train_one(kind, rows, train_indices, test_indices, encoder, args.batch_size, args.seed)
-        folder = args.out / kind
-        save_result(folder, artifact, report, predictions)
-        print(f"{kind}: seed macro-F1={report['seed_metrics']['macro_f1']:.3f}; saved to {folder}", flush=True)
+    print("Training your classifier...", flush=True)
+    encoder = FrozenEncoder(args.model_id, args.revision, args.cache_dir, args.offline, args.device)
+    artifact, report, predictions = train_one("modernbert", rows, train_indices, test_indices, encoder, args.batch_size, args.seed)
+    save_result(args.out, artifact, report, predictions)
+    print(f"Classifier: macro-F1={report['seed_metrics']['macro_f1']:.3f}; saved to {args.out}", flush=True)
 
 
 def predict(args):

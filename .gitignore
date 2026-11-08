@@ -24,3 +24,4 @@ __pycache__/
 !/artifacts/finee/analysis.md
 !/artifacts/finee/label-audit.json
 !/artifacts/finee/skipped.json
+/artifacts/**/exports/

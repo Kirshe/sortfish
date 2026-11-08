@@ -81,7 +81,7 @@ async function request(path, options = {}) {
     method: options.method || "GET",
     status: result.status,
   });
-  return new Response(Buffer.from(result.body, "base64"), {
+  return new Response([204, 205, 304].includes(result.status) ? null : Buffer.from(result.body, "base64"), {
     status: result.status,
     headers: result.headers,
   });
@@ -206,7 +206,8 @@ function assertScores() {
   }
 }
 
-async function uploadAndTrain(features) {
+async function uploadAndTrain() {
+  const features = "classifier";
   button("New classifier").click();
   await waitFor(() => document().querySelector("#project-name"));
   input("#project-name", `E2E support — ${features}`);
@@ -229,10 +230,9 @@ async function uploadAndTrain(features) {
     "18EXAMPLES3LABELS18GROUPS",
   );
   check(`Upload and validate custom-column CSV (${features})`);
-  if (features === "modernbert") await snapshot("dataset-studio.html");
+  await snapshot("dataset-studio.html");
   button("Continue to training").click();
-  await waitFor(() => document().querySelector(".feature-options"));
-  document().querySelector(`input[value=${features}]`).click();
+  await waitFor(() => document().querySelector(".training-summary"));
   button("Train classifier").click();
   await waitFor(
     () => document().querySelector("[role=progressbar]"),
@@ -256,13 +256,12 @@ async function uploadAndTrain(features) {
     document().querySelectorAll(".performance-table tbody tr").length,
     3,
   );
-  const download = document()
-    .querySelector('a[href$="file=model.json"]')
-    .getAttribute("href");
+  const modelId = document().querySelector('.developer-panel input[readonly]').value;
+  const download = `/api/models/${modelId}/download?file=model.json`;
   const modelResponse = await request(download);
   assert.equal(modelResponse.status, 200);
   const artifact = await modelResponse.json();
-  assert.equal(artifact.features.kind, features);
+  assert.equal(artifact.features.kind, "modernbert");
   assert.deepEqual(artifact.labels, ["billing", "shipping", "technical"]);
   assert.equal(artifact.head.kind, "multinomial_logistic");
   check(`Real worker training and results (${features})`, {
@@ -290,7 +289,7 @@ try {
   }
   assert.ok((await (await request("/api/health")).json()).worker);
   check("Built frontend assets and actual background worker startup");
-  const modernbert = await uploadAndTrain("modernbert");
+  const modernbert = await uploadAndTrain();
   button("By text").click();
   await waitFor(() => button("By text").classList.contains("selected"));
   button("By group").click();
@@ -312,7 +311,7 @@ try {
     ".prediction-label strong",
   ).textContent;
   assert.equal(singleLabel, "billing");
-  check("Single prediction through real ModernBERT", { label: singleLabel });
+  check("Single prediction through the trained classifier", { label: singleLabel });
   button("Batch").click();
   input(
     "#prediction-text",
@@ -332,7 +331,7 @@ try {
     ["billing", "shipping", "technical"],
   );
   await snapshot("results-studio.html");
-  check("Batch prediction through real ModernBERT", {
+  check("Batch prediction through the trained classifier", {
     labels: ["billing", "shipping", "technical"],
   });
   input("#prediction-text", Array(101).fill("Too many examples").join("\n"));
@@ -343,19 +342,18 @@ try {
     /between 1 and 100/,
   );
   check("Prediction validation error appears in the interface");
-  const exported = await request(`/api/models/${modernbert.id}/download`);
+  const exportPath = join(output, "classifier-python.zip");
+  const exported = await send({ path: `/api/models/${modernbert.id}/download`, download_to: exportPath });
   assert.equal(exported.status, 200);
-  const archive = Buffer.from(await exported.arrayBuffer());
-  const exportPath = join(output, "modernbert-classifier.zip");
-  await writeFile(exportPath, archive);
   const exportProgram = `import json,sys,tempfile,zipfile,torch
 from pathlib import Path
-from easy_classifiers.classifier import Classifier
 torch.set_num_threads(2)
 with tempfile.TemporaryDirectory() as directory:
  archive=zipfile.ZipFile(sys.argv[1])
  archive.extractall(directory)
- model=Classifier(Path(directory)/'model.json',cache_dir=Path('.cache'),offline=True)
+ sys.path.insert(0,directory)
+ from classifier import Classifier
+ model=Classifier(directory)
  print(json.dumps({'files':archive.namelist(),'prediction':model.predict(['Please send me an invoice.'])[0]['label']}),flush=True)
 `;
   const verifiedExport = await new Promise((resolve, reject) => {
@@ -410,19 +408,14 @@ with tempfile.TemporaryDirectory() as directory:
   button("Your classifiers").click();
   await waitFor(() =>
     [...document().querySelectorAll(".model-card")].some((card) =>
-      card.textContent.includes("E2E support — modernbert"),
+      card.textContent.includes("E2E support — classifier"),
     ),
   );
   [...document().querySelectorAll(".model-card")]
-    .find((card) => card.textContent.includes("E2E support — modernbert"))
+    .find((card) => card.textContent.includes("E2E support — classifier"))
     .click();
   await waitFor(() => document().querySelector(".result-metrics"));
-  assert.ok(
-    document()
-      .querySelector('a[href$="file=model.json"]')
-      .getAttribute("href")
-      .includes(modernbert.id),
-  );
+  assert.equal(document().querySelector('.developer-panel input[readonly]').value, modernbert.id);
   input("#prediction-text", "Where is my parcel?");
   await waitFor(() => !button("Classify text").disabled);
   button("Classify text").click();
@@ -434,13 +427,28 @@ with tempfile.TemporaryDirectory() as directory:
   check(
     "Backend restart, fresh UI, saved classifier reopening, and prediction",
   );
-  await uploadAndTrain("tfidf");
-  input("#prediction-text", "Please send me an invoice.");
-  await waitFor(() => !button("Classify text").disabled);
-  button("Classify text").click();
-  await waitFor(() => document().querySelector(".prediction-result"));
-  assertScores();
-  check("TF-IDF prediction through the same interface");
+  input("#api-key-name", "Integration API key");
+  button("Create API key").click();
+  await waitFor(() => document().querySelector(".new-key code"));
+  const apiKey = document().querySelector(".new-key code").textContent;
+  button("I’ve saved it").click();
+  await waitFor(() => !document().querySelector(".new-key"));
+  const apiHeaders = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
+  const predicted = await request(`/v1/models/${modernbert.id}/predict`, { method: "POST", headers: apiHeaders, body: JSON.stringify({ texts: ["Please send me an invoice."] }) });
+  assert.equal(predicted.status, 200);
+  assert.equal((await predicted.json()).predictions[0].label, "billing");
+  check("Create API key in the UI and predict through the versioned API");
+  const keyList = await (await request(`/api/models/${modernbert.id}/keys`)).json();
+  assert.ok(!JSON.stringify(keyList).includes(apiKey));
+  button("Revoke").click();
+  await waitFor(() => document().querySelector(".key-list").textContent.includes("Revoked"));
+  assert.equal((await request("/v1/models", { headers: apiHeaders })).status, 401);
+  check("Revoke a key in the UI and immediately reject API access");
+  document().querySelector('a.nav-item[href="/api-reference"]').click();
+  await waitFor(() => document().querySelector(".api-reference"));
+  assert.ok(document().querySelector('a[href="/v1/openapi.json"]'));
+  await snapshot("api-reference.html");
+  check("API reference navigation, examples, and OpenAPI download");
   assert.deepEqual(errors, [], "DOM or React errors");
   const summary = {
     passed: true,
@@ -480,7 +488,9 @@ with tempfile.TemporaryDirectory() as directory:
   bridge.stdin.end();
   const timer = setTimeout(() => bridge.kill("SIGTERM"), 5000);
   timer.unref();
-  await new Promise((resolve) => bridge.on("close", resolve));
+  if (bridge.exitCode === null && bridge.signalCode === null) {
+    await new Promise((resolve) => bridge.once("close", resolve));
+  }
   clearTimeout(timer);
   lines.close();
 }

@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      EASY_CLASSIFIERS_ADMIN_TOKEN: ${EASY_CLASSIFIERS_ADMIN_TOKEN:?Set a random workspace access token in .env}
+      EASY_CLASSIFIERS_RATE_LIMIT: ${EASY_CLASSIFIERS_RATE_LIMIT:-60}
+    volumes:
+      - classifier_data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    stop_grace_period: 20s
+  https:
+    image: caddy:2
+    profiles: [public]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  classifier_data:
+  caddy_data:
+  caddy_config:

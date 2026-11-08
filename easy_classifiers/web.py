@@ -1,34 +1,48 @@
-"""Local ASGI API and frontend hosting for Easy Classifiers."""
+"""Classifier workspace and authenticated hosted prediction service."""
 
-import io
+import hmac
 import json
+import logging
 import os
 import subprocess
 import sys
 import threading
-import zipfile
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import torch
-
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .classifier import Classifier
+from .exports import build_bundle
+from .reference import openapi_document
 from .workspace import EXAMPLES, ROOT, Workspace
 
 
-def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_worker=True):
+def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_worker=True, admin_token=None):
     workspace = Workspace(workspace_dir)
     cache_dir = Path(cache_dir).resolve()
+    admin_token = os.environ.get("EASY_CLASSIFIERS_ADMIN_TOKEN", "") if admin_token is None else admin_token
+    if admin_token and len(admin_token) < 32:
+        raise ValueError("EASY_CLASSIFIERS_ADMIN_TOKEN must contain at least 32 characters")
+    workspace.configure_auth(admin_token)
+    rate_limit = int(os.environ.get("EASY_CLASSIFIERS_RATE_LIMIT", "60"))
+    if rate_limit < 1:
+        raise ValueError("EASY_CLASSIFIERS_RATE_LIMIT must be positive")
     loaded = {}
     inference_lock = threading.Lock()
+    export_jobs = {}
+    export_jobs_lock = threading.Lock()
     worker = None
 
     @asynccontextmanager
@@ -36,12 +50,10 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         nonlocal worker
         torch.set_num_threads(2)
         if start_worker:
-            environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
             worker = subprocess.Popen(
                 [sys.executable, "-B", "-m", "easy_classifiers.web_worker",
                  "--workspace", str(workspace.directory), "--cache-dir", str(cache_dir)],
-                cwd=ROOT, env=environment,
-            )
+                cwd=ROOT, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         try:
             yield
         finally:
@@ -55,12 +67,12 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             loaded.clear()
 
     async def body(request):
-        size = 0
-        parts = []
+        size, parts = 0, []
+        limit = 256 * 1024 if request.url.path.startswith("/v1/") else 8 * 1024 * 1024
         async for part in request.stream():
             size += len(part)
-            if size > 8 * 1024 * 1024:
-                raise HTTPException(413, "Upload must be smaller than 8 MB")
+            if size > limit:
+                raise HTTPException(413, f"Request body must be smaller than {limit // 1024} KB")
             parts.append(part)
         try:
             data = json.loads(b"".join(parts))
@@ -71,35 +83,62 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return data
 
     def model_folder(model_id):
-        if model_id in {"example-modernbert", "example-tfidf"}:
-            return ROOT / "artifacts/credit-debit" / model_id.removeprefix("example-")
+        if model_id == "example-classifier":
+            return ROOT / "artifacts/credit-debit/modernbert"
         run = workspace.run(model_id)
+        if run["settings"].get("features") != "modernbert":
+            raise HTTPException(410, "This older classifier has been retired. Train a new classifier.")
         if run["status"] != "succeeded":
             raise HTTPException(409, "This classifier has not finished training")
         return workspace.run_folder(model_id)
 
-    def model_list():
-        results = []
-        for kind in ["modernbert", "tfidf"]:
-            folder = ROOT / "artifacts/credit-debit" / kind
-            if (folder / "model.json").exists():
-                artifact = json.loads((folder / "model.json").read_text())
-                results.append({"id": f"example-{kind}", "name": "Credit & debit SMS",
-                                "features": kind, "labels": artifact["labels"], "example": True})
-        return results
+    def metadata(model_id):
+        folder = model_folder(model_id)
+        artifact = json.loads((folder / "model.json").read_text())
+        return {"id": model_id, "name": "Credit & debit SMS" if model_id == "example-classifier" else workspace.run(model_id)["name"],
+                "labels": artifact["labels"], "status": "ready", "max_batch_size": 100,
+                "max_tokens": artifact["features"]["max_tokens"], "endpoint": f"/v1/models/{model_id}/predict"}
 
     async def health(request):
         return JSONResponse({"status": "ok", "worker": worker is not None and worker.poll() is None})
 
+    def is_admin(request):
+        if not admin_token:
+            return True
+        authorization = request.headers.get("authorization", "")
+        return (hmac.compare_digest(authorization.encode(), ("Bearer " + admin_token).encode())
+                or workspace.valid_session(request.cookies.get("ec_session", "")))
+
+    async def session(request):
+        if request.method == "GET":
+            return JSONResponse({"required": bool(admin_token), "authenticated": is_admin(request)})
+        if request.method == "DELETE":
+            workspace.revoke_session(request.cookies.get("ec_session", ""))
+            response = JSONResponse({"ok": True})
+            response.delete_cookie("ec_session")
+            return response
+        data = await body(request)
+        token = data.get("token")
+        if not admin_token or not isinstance(token, str) or not hmac.compare_digest(token.encode(), admin_token.encode()):
+            raise HTTPException(401, "Invalid workspace access token")
+        response = JSONResponse({"authenticated": True})
+        response.set_cookie("ec_session", workspace.create_session(), max_age=43200,
+                            httponly=True, secure=request.url.scheme == "https", samesite="strict")
+        return response
+
     async def index(request):
-        return JSONResponse({"runs": workspace.runs(), "models": model_list(),
+        models = []
+        if (ROOT / "artifacts/credit-debit/modernbert/model.json").is_file():
+            models.append({**metadata("example-classifier"), "example": True})
+        return JSONResponse({"runs": workspace.runs(), "models": models,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
+                             "hosted": bool(admin_token), "rate_limit": rate_limit,
                              "examples": [{"id": key, "name": value[0]} for key, value in EXAMPLES.items()]})
 
     async def upload(request):
         data = await body(request)
         if any(not isinstance(data.get(key), str) for key in ["name", "filename", "csv"]):
-            raise ValueError("Provide a project name, filename, and CSV text")
+            raise ValueError("Provide a classifier name, filename, and CSV text")
         return JSONResponse(workspace.upload(data["name"][:120], data["filename"], data["csv"]), status_code=201)
 
     async def example(request):
@@ -136,66 +175,173 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         with inference_lock:
             folder = model_folder(model_id)
             if model_id not in loaded:
-                loaded.clear()  # Keep at most one encoder in the API process.
+                loaded.clear()
                 loaded[model_id] = Classifier(folder / "model.json", cache_dir=cache_dir)
             return loaded[model_id].predict(texts)
 
+    def authenticate_key(request, model_id=None):
+        authorization = request.headers.get("authorization", "")
+        secret = authorization[7:] if authorization.startswith("Bearer ") else ""
+        status, scoped_model = workspace.consume_key(secret, model_id, rate_limit)
+        if status == "unauthorized":
+            raise HTTPException(401, "Provide a valid API key in Authorization: Bearer YOUR_API_KEY",
+                                headers={"WWW-Authenticate": "Bearer"})
+        if status == "forbidden":
+            raise HTTPException(403, "This API key does not have access to this classifier")
+        if status == "rate_limited":
+            raise HTTPException(429, "API key rate limit exceeded", headers={"Retry-After": str(60 - int(time.time()) % 60)})
+        return scoped_model
+
     async def predict(request):
+        model_id = request.path_params["model_id"]
+        public = request.url.path.startswith("/v1/")
+        if public:
+            authenticate_key(request, model_id)
         data = await body(request)
         texts = data.get("texts")
         if (not isinstance(texts, list) or not 1 <= len(texts) <= 100
                 or any(not isinstance(text, str) or not text.strip() for text in texts)):
             raise ValueError("Provide between 1 and 100 nonempty texts")
         try:
-            results = await run_in_threadpool(infer, request.path_params["model_id"], texts)
+            results = await run_in_threadpool(infer, model_id, texts)
         except (OSError, RuntimeError) as exc:
-            raise HTTPException(422, str(exc)) from exc
-        return JSONResponse({"predictions": results})
+            raise HTTPException(503, "Prediction is temporarily unavailable. Contact the workspace owner.") from exc
+        result = {"predictions": results}
+        if public:
+            result.update({"model_id": model_id, "request_id": request.state.request_id})
+        return JSONResponse(result)
+
+    async def public_models(request):
+        requested = request.path_params.get("model_id")
+        scoped = authenticate_key(request, requested)
+        result = metadata(scoped)
+        return JSONResponse(result if requested else {"models": [result]})
+
+    async def keys(request):
+        model_id = request.path_params["model_id"]
+        model_folder(model_id)
+        if request.method == "POST":
+            data = await body(request)
+            return JSONResponse(workspace.create_key(model_id, data.get("name", "Application key")), status_code=201)
+        if request.method == "DELETE":
+            workspace.revoke_key(model_id, request.path_params["key_id"])
+            return Response(status_code=204)
+        return JSONResponse({"keys": workspace.keys(model_id)})
 
     async def download(request):
         model_id = request.path_params["model_id"]
         folder = model_folder(model_id)
-        names = ["model.json", "report.json", "report.md", "predictions.csv", "split.json"]
         filename = request.query_params.get("file")
         if filename:
-            if filename not in names or not (folder / filename).is_file():
+            if filename not in {"model.json", "report.json", "report.md", "predictions.csv", "split.json"} or not (folder / filename).is_file():
                 raise KeyError("Download not found")
             return FileResponse(folder / filename, filename=f"{model_id}-{filename}")
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name in names:
-                if (folder / name).exists():
-                    archive.write(folder / name, name)
-            archive.writestr("README.txt", "Load model.json using easy_classifiers.classifier.Classifier.\n"
-                             "ModernBERT classifiers also require the pinned encoder weights and Python dependencies.\n"
-                             "Encoder metadata is recorded in model.json; the encoder weights are not included.\n")
-        return Response(buffer.getvalue(), media_type="application/zip",
-                        headers={"Content-Disposition": f'attachment; filename="{model_id}-classifier.zip"'})
+        format = request.query_params.get("format", "python")
+        try:
+            path = await run_in_threadpool(build_bundle, folder, cache_dir, format)
+        except (RuntimeError, ImportError, OSError) as exc:
+            raise HTTPException(503, "Export could not be prepared. Check the server's export dependencies and cached prediction files.") from exc
+        return FileResponse(path, media_type="application/zip", filename=f"{model_id}-{format}.zip")
+
+    async def prepare_export(request):
+        model_id = request.path_params["model_id"]
+        folder = model_folder(model_id)
+        data = await body(request)
+        format = data.get("format", "python")
+        if format not in {"python", "onnx"}:
+            raise ValueError("Export format must be python or onnx")
+        with export_jobs_lock:
+            for job in export_jobs.values():
+                if job["model_id"] == model_id and job["format"] == format and job["status"] != "failed":
+                    return JSONResponse(dict(job), status_code=202)
+            job_id = uuid.uuid4().hex
+            job = {"id": job_id, "model_id": model_id, "format": format, "status": "preparing"}
+            export_jobs[job_id] = job
+
+        def prepare():
+            try:
+                build_bundle(folder, cache_dir, format)
+                with export_jobs_lock:
+                    job.update(status="ready", download_url=f"/api/models/{model_id}/download?format={format}")
+            except Exception:
+                logging.getLogger(__name__).exception("Could not prepare classifier export")
+                with export_jobs_lock:
+                    job.update(status="failed", error="Export could not be prepared. Check the server's export dependencies and cached prediction files.")
+
+        threading.Thread(target=prepare, daemon=True, name=f"export-{job_id}").start()
+        return JSONResponse(dict(job), status_code=202)
+
+    async def export_status(request):
+        with export_jobs_lock:
+            job = export_jobs.get(request.path_params["export_id"])
+            if job is None:
+                raise KeyError("Export not found. If the server restarted, prepare the export again.")
+            return JSONResponse(dict(job))
+
+    async def specification(request):
+        return JSONResponse(openapi_document(rate_limit))
 
     async def errors(request, exc):
         status = exc.status_code if isinstance(exc, HTTPException) else (404 if isinstance(exc, KeyError) else 422)
         message = exc.detail if isinstance(exc, HTTPException) else str(exc).strip("'")
-        return JSONResponse({"detail": message}, status_code=status)
+        if request.url.path.startswith("/v1/"):
+            codes = {401: "invalid_api_key", 403: "model_access_denied", 404: "not_found", 405: "method_not_allowed",
+                     409: "model_not_ready", 410: "model_retired", 413: "request_too_large", 422: "invalid_request",
+                     429: "rate_limit_exceeded", 503: "service_unavailable"}
+            value = {"error": {"code": codes.get(status, "request_failed"), "message": message},
+                     "request_id": getattr(request.state, "request_id", None)}
+        else:
+            value = {"detail": message}
+        return JSONResponse(value, status_code=status, headers=exc.headers if isinstance(exc, HTTPException) else None)
 
     routes = [
-        Route("/api/health", health), Route("/api/workspace", index),
-        Route("/api/datasets", upload, methods=["POST"]),
+        Route("/api/health", health), Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
+        Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),
         Route("/api/examples/{example_id}", example, methods=["POST"]),
-        Route("/api/datasets/{dataset_id}", dataset),
-        Route("/api/datasets/{dataset_id}/validate", validate, methods=["POST"]),
+        Route("/api/datasets/{dataset_id}", dataset), Route("/api/datasets/{dataset_id}/validate", validate, methods=["POST"]),
         Route("/api/runs", create_run, methods=["POST"]), Route("/api/runs/{run_id}", get_run),
-        Route("/api/models/{model_id}/report", report),
-        Route("/api/models/{model_id}/predict", predict, methods=["POST"]),
+        Route("/api/models/{model_id}/report", report), Route("/api/models/{model_id}/predict", predict, methods=["POST"]),
         Route("/api/models/{model_id}/download", download),
+        Route("/api/models/{model_id}/exports", prepare_export, methods=["POST"]),
+        Route("/api/exports/{export_id}", export_status),
+        Route("/api/models/{model_id}/keys", keys, methods=["GET", "POST"]),
+        Route("/api/models/{model_id}/keys/{key_id}", keys, methods=["DELETE"]),
+        Route("/v1/models", public_models), Route("/v1/models/{model_id}", public_models),
+        Route("/v1/models/{model_id}/predict", predict, methods=["POST"]),
+        Route("/v1/openapi.json", specification),
     ]
     frontend = ROOT / "frontend/dist"
     if frontend.is_dir():
+        async def reference_page(request):
+            return FileResponse(frontend / "index.html")
+        routes.append(Route("/api-reference", reference_page))
         routes.append(Mount("/", app=StaticFiles(directory=frontend, html=True)))
     else:
         async def setup(request):
-            return Response("Build the frontend first: cd frontend && npm install && npm run build", status_code=503)
+            return Response("Build the frontend first: npm --prefix frontend ci && npm --prefix frontend run build", status_code=503)
         routes.append(Route("/", setup))
     app = Starlette(routes=routes, lifespan=lifespan,
                     exception_handlers={ValueError: errors, KeyError: errors, HTTPException: errors})
+
+    async def access(request, call_next):
+        request.state.request_id = uuid.uuid4().hex
+        path = request.url.path
+        if path.startswith("/api/"):
+            if not admin_token and request.client and request.client.host not in {"127.0.0.1", "::1", "testclient"}:
+                return JSONResponse({"detail": "Configure workspace authentication before remote access"}, status_code=403)
+            if request.method not in {"GET", "HEAD", "OPTIONS"}:
+                origin = request.headers.get("origin")
+                if origin and urlsplit(origin).netloc != request.headers.get("host"):
+                    return JSONResponse({"detail": "Cross-origin workspace requests are not allowed"}, status_code=403)
+            if path not in {"/api/session", "/api/health"} and not is_admin(request):
+                return JSONResponse({"detail": "Sign in to your workspace"}, status_code=401)
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        if path.startswith(("/api/", "/v1/")):
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    app.add_middleware(BaseHTTPMiddleware, dispatch=access)
     app.state.workspace = workspace
     return app
