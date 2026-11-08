@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .data import describe, load_examples, split_groups
+from .plans import DatasetLimitError, get_plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,8 @@ def now():
 
 
 class Workspace:
-    def __init__(self, directory):
+    def __init__(self, directory, plan=None):
+        self.plan = get_plan(plan)
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.database = self.directory / "workspace.sqlite3"
@@ -107,6 +109,7 @@ class Workspace:
             raise ValueError("Choose a CSV with between 1 and 20,000 examples")
         if any(None in row or any(value is None for value in row.values()) for row in rows):
             raise ValueError("Every CSV row must have the same number of columns as the header")
+        self.check_sample_limit(len(rows))
         dataset_id = uuid.uuid4().hex
         folder = self.directory / "datasets" / dataset_id
         folder.mkdir(parents=True)
@@ -115,6 +118,10 @@ class Workspace:
             db.execute("INSERT INTO datasets VALUES (?,?,?,?,?,NULL)",
                        (dataset_id, name.strip() or Path(filename).stem, Path(filename).name, now(), json.dumps(columns)))
         return self.dataset(dataset_id)
+
+    def check_sample_limit(self, samples):
+        if samples > self.plan["sample_limit"]:
+            raise DatasetLimitError(self.plan, samples)
 
     def validate(self, dataset_id, mapping):
         dataset = self.dataset(dataset_id)
@@ -129,6 +136,7 @@ class Workspace:
         folder = self.dataset_folder(dataset_id)
         with (folder / "raw.csv").open(encoding="utf-8", newline="") as handle:
             raw = list(csv.DictReader(handle))
+        self.check_sample_limit(len(raw))
         buffer = io.StringIO()
         writer = csv.DictWriter(buffer, fieldnames=[key for key, column in selected.items() if column])
         writer.writeheader()
@@ -158,6 +166,7 @@ class Workspace:
             raise ValueError("Give this classifier a name")
         if dataset["summary"] is None:
             raise ValueError("Validate the dataset before starting training")
+        self.check_sample_limit(len(load_examples(self.dataset_folder(dataset_id) / "data.csv")))
         if settings.get("features", "modernbert") != "modernbert":
             raise ValueError("Training method is selected automatically; remove the features setting")
         if not isinstance(settings.get("offline", False), bool):

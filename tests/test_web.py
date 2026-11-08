@@ -169,3 +169,40 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlanApiTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        from test_plans import csv_samples
+        self.csv_samples = csv_samples
+        self.temp = tempfile.TemporaryDirectory()
+        self.app = create_app(self.temp.name, start_worker=False, admin_token="test-" + "x" * 40)
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="https://service.test")
+        self.admin = {"Authorization": "Bearer test-" + "x" * 40}
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+        self.temp.cleanup()
+
+    async def test_pricing_is_public_and_uploads_cannot_self_upgrade(self):
+        catalog = await self.client.get("/api/plans")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual([plan["sample_limit"] for plan in catalog.json()["plans"]], [20, 2000, 20000])
+        self.assertFalse(catalog.json()["billing_available"])
+        denied = await self.client.post("/api/datasets", headers=self.admin,
+            json={"name": "Over limit", "filename": "input.csv", "csv": self.csv_samples(21), "plan": "business"})
+        self.assertEqual(denied.status_code, 422)
+        self.assertEqual(denied.json()["code"], "dataset_limit_exceeded")
+        self.assertEqual(denied.json()["sample_limit"], 20)
+        self.assertEqual(denied.json()["samples"], 21)
+        accepted = await self.client.post("/api/datasets", headers=self.admin,
+            json={"name": "At the limit", "filename": "input.csv", "csv": self.csv_samples(20)})
+        self.assertEqual(accepted.status_code, 201)
+        workspace = (await self.client.get("/api/workspace", headers=self.admin)).json()
+        self.assertEqual(workspace["plan"]["id"], "free")
+
+    async def test_example_datasets_obey_the_same_limit(self):
+        response = await self.client.post("/api/examples/credit-debit", headers=self.admin)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["code"], "dataset_limit_exceeded")
+        self.assertEqual((await self.client.post("/api/examples/support-tickets", headers=self.admin)).status_code, 201)

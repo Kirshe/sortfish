@@ -9,7 +9,7 @@ Keep training and prediction flows understandable to end users. Training-method 
 ## Repository layout
 
 - `easy_classifiers/`: dataset validation, training, evaluation, prediction, persistence, exports, and HTTP service.
-- `frontend/src/`: Builder, classifier library, prediction playground, API-key management, and API reference.
+- `frontend/src/`: public homepage and pricing, Builder, classifier library, prediction playground, API-key management, and API reference.
 - `tests/`: Python checks and the ASGI transport used by frontend integration checks.
 - `frontend/tests/`: interface, production integration, and browser checks.
 - `docs/`: project documentation; start at [docs/README.md](docs/README.md).
@@ -38,6 +38,7 @@ For frontend development, keep the Python service running on port 8000 and run `
 - Keep dataset handling, training, and prediction logic reusable by the CLI, worker, HTTP service, and exports; avoid separate implementations with different behavior.
 - Keep related examples in the same group across train/test and validation splits. Fit learned preprocessing and select training parameters using training data only. Do not use test labels to tune a classifier.
 - Preserve saved label order, binary and multiclass prediction behavior, and rejection of overlong inputs without silent truncation. Do not describe probability scores as calibrated confidence.
+- Preserve the server-enforced plan limits: Free allows 20 CSV records per dataset. Check uploads, validation, and new training runs against the operator-controlled plan; client requests cannot upgrade it. Paid plan cards are previews until billing is implemented.
 - Keep hosted workspace administration separate from the public prediction API. Classifier keys must remain scoped to one classifier, stored as hashes, shown only at creation, and revocable immediately. Never include real keys or workspace access tokens in code, fixtures, logs, or documentation.
 - Run one application server and its serial training worker per workspace. Do not imply the deployment provides separate customer accounts or workspace isolation that it does not implement.
 - Keep exported bundles usable without this repository or a connection to the service. The standalone runtime must not import application modules. Include the required prediction weights, tokenizer, loader, dependencies, and working examples.

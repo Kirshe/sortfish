@@ -29,9 +29,9 @@ Vite proxies `/api` and `/v1` requests to the Python service. Rebuild the fronte
 | `easy_classifiers/features.py`, `linear.py`, `pipeline.py` | Text representations, training, and evaluation. |
 | `easy_classifiers/classifier.py` | Reusable in-process predictions. |
 | `easy_classifiers/workspace.py`, `web_worker.py` | Persistent datasets, training jobs, keys, and sessions. |
-| `easy_classifiers/web.py`, `reference.py` | Workspace routes, hosted predictions, and OpenAPI. |
+| `easy_classifiers/web.py`, `reference.py`, `plans.py` | Workspace routes, hosted predictions, OpenAPI, and server-controlled plan limits. |
 | `easy_classifiers/exports.py`, `bundle_runtime.py` | Portable Python and ONNX bundles. |
-| `frontend/src/` | Builder, classifier library, developer tools, and API reference page. |
+| `frontend/src/` | Public homepage, pricing, Builder, classifier library, developer tools, and API reference page. |
 | `tests/`, `frontend/tests/` | Python, interface, integration, and browser checks. |
 
 ## Local state and generated files

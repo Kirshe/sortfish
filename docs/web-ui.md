@@ -23,10 +23,11 @@ Exports are prepared in a thread pool, serialized within the server process, and
 
 ## Private workspace routes
 
-Hosted deployments require a workspace access token for all `/api/` routes except `/api/health` and the session handshake. Browser login creates a 12-hour HttpOnly session cookie. Non-browser administration may send the workspace access token as a bearer token. Unsafe cross-origin workspace requests are rejected.
+Hosted deployments require a workspace access token for all `/api/` routes except `/api/health`, `/api/plans`, and the session handshake. Browser login creates a 12-hour HttpOnly session cookie. Non-browser administration may send the workspace access token as a bearer token. Unsafe cross-origin workspace requests are rejected.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
+| GET | `/api/plans` | Public plan catalog and billing availability; no workspace login required. |
 | GET | `/api/health` | Server and worker status. |
 | GET / POST / DELETE | `/api/session` | Read auth status, sign in, or revoke the browser session. |
 | GET | `/api/workspace` | Runs, included classifiers, configuration, and examples. |
@@ -63,3 +64,9 @@ npm --prefix frontend run test:integration
 Python checks cover grouped evaluation, frozen prediction weights, binary and multiclass training, standalone export reloads, dynamic ONNX predictions, workspace authentication, model scope, revocation, persistence, limits, and API responses. Interface checks use a DOM environment. The integration check exercises the built production frontend, real worker, cached prediction files, exports, and restart through an in-process ASGI transport.
 
 For browser rendering checks, start the service and run `npm --prefix frontend run test:e2e`. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an existing browser. Artifacts are saved under `frontend/test-results/`.
+
+## Homepage and dataset quotas
+
+The public homepage at `/` introduces the workflow, offers an illustrative interactive example, and displays the server’s plan catalog. `/pricing` links directly to its pricing section. The existing Builder is served at `/studio`; both pages use the same React build and service origin.
+
+`plans.py` defines the catalog and resolves the operator-controlled `EASY_CLASSIFIERS_PLAN`. Workspace validation enforces the sample limit on uploads, column validation, and training of saved datasets. Free is limited to 20 records per dataset; inputs are rejected rather than silently truncated. Client requests cannot change the workspace plan. Paid pricing is marked as coming soon because payment processing is not connected.

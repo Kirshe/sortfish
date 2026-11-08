@@ -5,6 +5,7 @@ services:
     environment:
       EASY_CLASSIFIERS_ADMIN_TOKEN: ${EASY_CLASSIFIERS_ADMIN_TOKEN:?Set a random workspace access token in .env}
       EASY_CLASSIFIERS_RATE_LIMIT: ${EASY_CLASSIFIERS_RATE_LIMIT:-60}
+      EASY_CLASSIFIERS_PLAN: ${EASY_CLASSIFIERS_PLAN:-free}
     volumes:
       - classifier_data:/data
     ports:

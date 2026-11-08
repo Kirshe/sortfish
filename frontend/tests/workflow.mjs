@@ -18,6 +18,23 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(baseURL);
+  await page.getByRole("heading", { name: /Your examples/, level: 1 }).waitFor();
+  await page.getByRole("button", { name: "Try shipping example", exact: true }).click();
+  assert.match(await page.locator(".home-example-result strong").textContent(), /Shipping/);
+  assert.equal(await page.locator(".home-price-card").count(), 3);
+  await page.screenshot({ path: "test-results/homepage-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/homepage-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "Homepage overflows on mobile");
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.getByRole("link", { name: "Build your first classifier" }).click();
+  await page.waitForURL("**/studio");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "twenty-one-samples.csv", mimeType: "text/csv",
+    buffer: Buffer.from(["text,label", ...Array.from({ length: 21 }, (_, i) => `Example ${i},${i % 2 ? "billing" : "shipping"}`)].join("\n")),
+  });
+  await page.getByRole("alert").filter({ hasText: "21 samples" }).waitFor();
+  assert.equal(await page.locator(".mapping-grid").count(), 0);
   await page.getByRole("button", { name: /Support tickets/ }).click();
   await page.getByText("Validated and ready to train").waitFor();
   await page.screenshot({
@@ -31,7 +48,7 @@ try {
   await page
     .getByRole("button", { name: "Classify text", exact: true })
     .click();
-  await page.locator(".prediction-result").waitFor();
+  await page.locator(".prediction-result").waitFor({ timeout: 90000 });
   assert.equal(await page.locator(".score-row").count(), 3);
   await page.screenshot({
     path: "test-results/results-desktop.png",

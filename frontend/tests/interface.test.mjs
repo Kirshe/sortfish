@@ -75,15 +75,16 @@ async function waitFor(fn, message = "UI did not update") {
   }
 }
 
-function setup(handler) {
+function setup(handler, path = "/studio") {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="root"></div></body></html>',
     {
-      url: "http://localhost",
+      url: `http://localhost${path}`,
       runScripts: "outside-only",
       pretendToBeVisual: true,
     },
   );
+  dom.window.scrollTo = () => {};
   const calls = [];
   dom.window.fetch = async (url, options = {}) => {
     const payload = options.body ? JSON.parse(options.body) : undefined;
@@ -348,5 +349,52 @@ test("classifier keys are shown once and can be revoked from the UI", async () =
     assert.ok(!ui.document.body.textContent.includes(key.key));
     ui.button("Revoke").click();
     await waitFor(() => ui.document.querySelector(".key-list").textContent.includes("Revoked"));
+  } finally { ui.dom.window.close(); }
+});
+
+
+test("homepage explains the product, has tiered pricing, and opens Studio", async () => {
+  const ui = setup(async url => {
+    if (url === "/api/plans") return { plans: [
+      { id: "free", name: "Free", monthly_price_usd: 0, sample_limit: 20, description: "Start small", available: true },
+      { id: "pro", name: "Pro", monthly_price_usd: 19, sample_limit: 2000, description: "Grow", available: false },
+      { id: "business", name: "Business", monthly_price_usd: 79, sample_limit: 20000, description: "Build more", available: false },
+    ] };
+    if (url === "/api/workspace") return { runs: [], models: [], plan: { id: "free", name: "Free", sample_limit: 20 } };
+    throw new Error(url);
+  }, "/");
+  try {
+    await waitFor(() => ui.document.querySelector(".home-hero"));
+    assert.match(ui.document.querySelector("h1").textContent, /Your superpower/);
+    assert.equal(ui.document.querySelectorAll(".home-price-card").length, 3);
+    assert.match(ui.document.querySelector(".home-price-card").textContent, /20 samples per dataset/);
+    assert.equal(ui.document.querySelectorAll(".home-price-card button:disabled").length, 2);
+    assert.ok(!ui.calls.some(call => call.url === "/api/session"));
+    ui.document.querySelector('button[aria-label="Try shipping example"]').click();
+    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Shipping"));
+    ui.document.querySelector('.home-hero a[href="/studio"]').click();
+    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    assert.equal(ui.dom.window.location.pathname, "/studio");
+    assert.match(ui.document.querySelector(".plan-banner").textContent, /Free plan.*20 samples per dataset/);
+    assert.ok(ui.document.querySelector('a[href="/#pricing"]'));
+  } finally { ui.dom.window.close(); }
+});
+
+
+test("Studio explains oversized uploads and keeps the user at the upload step", async () => {
+  const ui = setup(async url => url === "/api/workspace"
+    ? { runs: [], models: [], plan: { id: "free", name: "Free", sample_limit: 20 } }
+    : { error: "Free allows up to 20 samples per dataset. This dataset has 21 samples. Compare plans for larger datasets." });
+  try {
+    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    const field = ui.document.querySelector('input[type="file"]');
+    Object.defineProperty(field, "files", { value: [{ name: "large.csv", size: 200, text: async () => "text,label\nToo many rows,example" }] });
+    field.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => ui.document.querySelector("[role=alert]"));
+    assert.match(ui.document.querySelector("[role=alert]").textContent, /21 samples/);
+    assert.ok(!ui.document.querySelector(".mapping-grid"));
+    assert.ok(ui.document.querySelector('a[href="/#pricing"]'));
+    const banking = [...ui.document.querySelectorAll(".example-card")].find(card => card.textContent.includes("Banking SMS"));
+    assert.equal(banking.disabled, true);
   } finally { ui.dom.window.close(); }
 });

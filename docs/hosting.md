@@ -41,6 +41,7 @@ The server needs outbound access for the first prediction-file download. Once ca
 | --- | --- |
 | `EASY_CLASSIFIERS_ADMIN_TOKEN` | Workspace access token, at least 32 characters; required for public binds. |
 | `EASY_CLASSIFIERS_RATE_LIMIT` | Requests per prediction key per minute; defaults to 60. |
+| `EASY_CLASSIFIERS_PLAN` | Server-controlled workspace plan: `free` (20 samples/dataset), `pro` (2,000), or `business` (20,000). Defaults to `free`; this is not a billing integration. |
 | `DOMAIN` | Domain used by the Docker HTTPS proxy. |
 | `--workspace` | Persistent datasets, runs, API-key hashes, sessions, and exports. |
 | `--cache-dir` | Downloaded prediction files and cached text representations. |
@@ -48,3 +49,5 @@ The server needs outbound access for the first prediction-file download. Once ca
 API keys are shown only on creation. A key is scoped to one classifier and cannot administer the workspace. Key revocation is immediate. Session cookies are HttpOnly, SameSite=Strict, secure over HTTPS, and expire after 12 hours. Signing out revokes the session. Rotating the workspace access token requires restarting the server and automatically invalidates existing browser sessions.
 
 This deployment does not include per-user registration, organization isolation, billing, a public training API, usage-based payments, or an SLA. The API reference at `/api-reference` and OpenAPI at `/v1/openapi.json` are public; predictions always require a classifier key.
+
+The public homepage is `/`, Studio is `/studio`, and `/pricing` opens the homepage at the pricing section. `/api/plans` exposes the public plan catalog without workspace access. Paid prices are a preview; there is no checkout or subscription management. See [plans and pricing](pricing.md).

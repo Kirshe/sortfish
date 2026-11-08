@@ -14,7 +14,7 @@ npm --prefix frontend run build
 .venv/bin/python -m easy_classifiers serve
 ```
 
-Open http://127.0.0.1:8000. The first training run downloads the required prediction files; later runs reuse the cache.
+Open http://127.0.0.1:8000 for the homepage and pricing. Select **Open Studio** or visit `/studio` to create a classifier. The first training run downloads the required prediction files; later runs reuse the cache.
 
 ## Documentation
 
@@ -23,6 +23,7 @@ The [documentation directory](docs/README.md) contains the full guides:
 - [Getting started](docs/getting-started.md) — setup, CSV requirements, and training.
 - [API reference](docs/api-reference.md) — authentication, endpoints, limits, and errors.
 - [Exports](docs/exports.md) — standalone Python and ONNX bundles with sample code.
+- [Plans and pricing](docs/pricing.md) — dataset limits, availability, and plan configuration.
 - [Hosting](docs/hosting.md) — deployment, HTTPS, storage, and workspace authentication.
 - [Development](docs/development.md) — code map, development workflow, and checks.
 - [Architecture](docs/web-ui.md) — workspace lifecycle and private API routes.

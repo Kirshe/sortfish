@@ -9,6 +9,7 @@ Easy Classifiers turns labeled text examples into classifiers that can be used t
 | [Getting started](getting-started.md) | Local setup, dataset requirements, and the training workflow. |
 | [API reference](api-reference.md) | Classifier API keys, prediction endpoints, responses, limits, and errors. |
 | [Exports](exports.md) | Complete Python and ONNX bundles and reusable prediction examples. |
+| [Plans and pricing](pricing.md) | Dataset limits, paid-plan previews, and server configuration. |
 | [Hosting](hosting.md) | Docker deployment, HTTPS, persistent storage, and authentication. |
 | [Development](development.md) | Source layout, frontend development, generated files, and verification. |
 | [Architecture](web-ui.md) | Worker lifecycle, persistence, export preparation, and private workspace routes. |

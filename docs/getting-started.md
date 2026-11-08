@@ -12,7 +12,7 @@ npm --prefix frontend run build
 .venv/bin/python -m easy_classifiers serve
 ```
 
-Open http://127.0.0.1:8000. The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
+Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 
 1. Upload a UTF-8 CSV with text and label columns, or try an included dataset.
 2. Map the columns and validate the examples.
@@ -23,3 +23,5 @@ Open http://127.0.0.1:8000. The first training run downloads the prediction file
 Each text has one label. Labels are discovered from your data. Optional `id` and `group_id` columns retain identities and keep related examples together during evaluation. Exact duplicate texts share a group automatically. Each label needs at least three independent groups for the default split; this is a minimum to run training, not enough to establish reliable quality.
 
 When your classifier is ready, use the [prediction API](api-reference.md) or [download a standalone bundle](exports.md). To run a public service, see [hosting](hosting.md).
+
+The Free plan accepts up to **20 samples per dataset**. One CSV record is one sample, even when its quoted text spans several lines; headers and empty lines do not count. Uploads above the limit are rejected without saving or truncating the dataset. The 18-sample support-ticket example fits Free; the 99-sample banking example requires a higher plan. See [plans and pricing](pricing.md).

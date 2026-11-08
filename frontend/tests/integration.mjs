@@ -120,13 +120,13 @@ const errors = [];
 
 async function openUI() {
   dom?.window.close();
-  const response = await request("/");
+  const response = await request("/studio");
   assert.equal(response.status, 200);
   const html = await response.text();
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (error) => errors.push(error.message));
   dom = new JSDOM(html, {
-    url: "http://classifier.test",
+    url: "http://classifier.test/studio",
     runScripts: "outside-only",
     pretendToBeVisual: true,
     virtualConsole,

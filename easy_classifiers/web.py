@@ -26,6 +26,7 @@ from starlette.staticfiles import StaticFiles
 from .classifier import Classifier
 from .exports import build_bundle
 from .reference import openapi_document
+from .plans import DatasetLimitError, PLANS
 from .workspace import EXAMPLES, ROOT, Workspace
 
 
@@ -102,6 +103,9 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
     async def health(request):
         return JSONResponse({"status": "ok", "worker": worker is not None and worker.poll() is None})
 
+    async def plans(request):
+        return JSONResponse({"plans": list(PLANS.values()), "billing_available": False})
+
     def is_admin(request):
         if not admin_token:
             return True
@@ -133,6 +137,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse({"runs": workspace.runs(), "models": models,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
                              "hosted": bool(admin_token), "rate_limit": rate_limit,
+                             "plan": workspace.plan,
                              "examples": [{"id": key, "name": value[0]} for key, value in EXAMPLES.items()]})
 
     async def upload(request):
@@ -292,10 +297,14 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
                      "request_id": getattr(request.state, "request_id", None)}
         else:
             value = {"detail": message}
+            if isinstance(exc, DatasetLimitError):
+                value.update(code="dataset_limit_exceeded", plan=exc.plan, sample_limit=exc.limit,
+                             samples=exc.samples, pricing_url="/#pricing")
         return JSONResponse(value, status_code=status, headers=exc.headers if isinstance(exc, HTTPException) else None)
 
     routes = [
-        Route("/api/health", health), Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
+        Route("/api/health", health), Route("/api/plans", plans),
+        Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
         Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),
         Route("/api/examples/{example_id}", example, methods=["POST"]),
         Route("/api/datasets/{dataset_id}", dataset), Route("/api/datasets/{dataset_id}/validate", validate, methods=["POST"]),
@@ -315,6 +324,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         async def reference_page(request):
             return FileResponse(frontend / "index.html")
         routes.append(Route("/api-reference", reference_page))
+        routes.append(Route("/studio", reference_page))
+        routes.append(Route("/pricing", reference_page))
         routes.append(Mount("/", app=StaticFiles(directory=frontend, html=True)))
     else:
         async def setup(request):
@@ -333,7 +344,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
                 origin = request.headers.get("origin")
                 if origin and urlsplit(origin).netloc != request.headers.get("host"):
                     return JSONResponse({"detail": "Cross-origin workspace requests are not allowed"}, status_code=403)
-            if path not in {"/api/session", "/api/health"} and not is_admin(request):
+            if path not in {"/api/session", "/api/health", "/api/plans"} and not is_admin(request):
                 return JSONResponse({"detail": "Sign in to your workspace"}, status_code=401)
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id

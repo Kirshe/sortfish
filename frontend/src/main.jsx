@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
+import { Home } from "./home.jsx";
 
 const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
 const PHASES = {
@@ -127,6 +128,10 @@ function App() {
   const navigation = useRef(0);
 
   useEffect(() => {
+    document.title = stage === "docs" ? "API reference — Easy Classifiers" : "Studio — Easy Classifiers";
+  }, [stage]);
+
+  useEffect(() => {
     api("/session").then(data => setAuthenticated(data.authenticated))
       .catch(e => { setError(e.message); setAuthenticated(false); });
     const changed = () => setStage(window.location.pathname === "/api-reference" ? "docs" : "data");
@@ -184,7 +189,7 @@ function App() {
 
   function reset() {
     navigation.current += 1;
-    window.history.pushState({}, "", "/");
+    window.history.pushState({}, "", "/studio");
     setStage("data");
     setDataset(null);
     setName("");
@@ -358,6 +363,7 @@ function App() {
   const activeStep = stage === "results" ? 2 : stage === "train" ? 1 : 0;
   const metrics = report?.[metricMode] || report?.seed_metrics;
   const labels = dataset?.summary?.labels || [];
+  const plan = workspace.plan || { id: "free", name: "Free", sample_limit: 20 };
 
   if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
   if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
@@ -369,7 +375,7 @@ function App() {
           <div className="topbar-inner">
             <button
               className="brand"
-              onClick={reset}
+              onClick={() => window.location.assign("/")}
               aria-label="Easy Classifiers home"
             >
               <span className="brand-icon" aria-hidden="true">
@@ -398,7 +404,7 @@ function App() {
                 onClick={() => {
                   navigation.current += 1;
                   setRun(null);
-                  window.history.pushState({}, "", "/");
+                  window.history.pushState({}, "", "/studio");
                   setStage("library");
                   setError("");
                 }}
@@ -444,6 +450,7 @@ function App() {
                   : name || "New classifier"}
             </strong>
           </div>
+          {stage !== "docs" && <div className="plan-banner"><span><strong>{plan.name} plan</strong> · Up to {plan.sample_limit.toLocaleString("en-US")} samples per dataset{dataset?.summary ? ` · ${dataset.summary.messages} used` : ""}</span><a href="/#pricing">View plans ↗</a></div>}
           {error && (
             <div className="alert" role="alert">
               <Icon name="info" size={18} />
@@ -648,7 +655,7 @@ function App() {
                           )}
                         </span>
                         {!dataset && (
-                          <small>CSV · up to 5 MB · one label per text</small>
+                          <small>CSV · up to {plan.sample_limit.toLocaleString("en-US")} samples · 5 MB · one label per text</small>
                         )}
                       </span>
                       {dataset && ready && (
@@ -775,14 +782,15 @@ function App() {
                           </button>
                           <button
                             className="example-card"
-                            disabled={Boolean(busy)}
+                            disabled={Boolean(busy) || plan.sample_limit < 99}
+                            title={plan.sample_limit < 99 ? "This example has 99 samples. Free allows 20 samples per dataset; try Support tickets instead." : undefined}
                             onClick={() => loadExample("credit-debit")}
                           >
                             <span className="sample-icon sage">
                               <Icon name="file" size={19} />
                             </span>
                             <strong>Banking SMS</strong>
-                            <small>99 texts · 2 labels</small>
+                            <small>99 texts · {plan.sample_limit < 99 ? "Requires Pro" : "2 labels"}</small>
                             <Icon name="arrow" size={17} />
                           </button>
                         </div>
@@ -1382,4 +1390,21 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+function Root() {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const changed = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", changed);
+    return () => window.removeEventListener("popstate", changed);
+  }, []);
+  if (path === "/" || path === "/pricing") {
+    return <Home onOpenStudio={() => {
+      window.history.pushState({}, "", "/studio");
+      setPath("/studio");
+      window.scrollTo(0, 0);
+    }} />;
+  }
+  return <App />;
+}
+
+createRoot(document.getElementById("root")).render(<Root />);
