@@ -28,6 +28,7 @@ Vite proxies `/api` and `/v1` requests to the Python service. Rebuild the fronte
 | `easy_classifiers/data.py` | CSV validation, labels, grouping, and splits. |
 | `easy_classifiers/features.py`, `linear.py`, `pipeline.py` | Text representations, training, and evaluation. |
 | `easy_classifiers/classifier.py` | Reusable in-process predictions. |
+| `easy_classifiers/decisions.py` | Validation and typed views of a classifier's learned label probabilities. |
 | `easy_classifiers/workspace.py`, `web_worker.py` | Persistent datasets, training jobs, keys, and sessions. |
 | `easy_classifiers/web.py`, `reference.py`, `plans.py` | Workspace routes, hosted predictions, OpenAPI, and server-controlled plan limits. |
 | `easy_classifiers/exports.py`, `bundle_runtime.py` | Portable Python and ONNX bundles. |

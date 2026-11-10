@@ -3,6 +3,7 @@
 import hmac
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -24,6 +26,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .classifier import Classifier
+from .decisions import decision_answers, prepare_decision
 from .exports import build_bundle
 from .reference import openapi_document
 from .plans import DatasetLimitError, PLANS
@@ -68,6 +71,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             loaded.clear()
 
     async def body(request):
+        if request.url.path.startswith("/v1/") and request.headers.get("content-encoding", "identity") != "identity":
+            raise HTTPException(415, "Send an uncompressed JSON request body")
         size, parts = 0, []
         limit = 256 * 1024 if request.url.path.startswith("/v1/") else 8 * 1024 * 1024
         async for part in request.stream():
@@ -76,7 +81,14 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
                 raise HTTPException(413, f"Request body must be smaller than {limit // 1024} KB")
             parts.append(part)
         try:
-            data = json.loads(b"".join(parts))
+            def invalid_constant(value):
+                raise ValueError("JSON numbers must be finite")
+            def finite_float(value):
+                number = float(value)
+                if not math.isfinite(number):
+                    raise ValueError("JSON numbers must be finite")
+                return number
+            data = json.loads(b"".join(parts), parse_constant=invalid_constant, parse_float=finite_float)
         except (json.JSONDecodeError, UnicodeDecodeError):
             raise ValueError("Request body must be valid JSON")
         if not isinstance(data, dict):
@@ -96,7 +108,11 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
     def metadata(model_id):
         folder = model_folder(model_id)
         artifact = json.loads((folder / "model.json").read_text())
+        release_date = (datetime.fromtimestamp((folder / "model.json").stat().st_mtime, timezone.utc).date().isoformat()
+                        if model_id == "example-classifier" else workspace.run(model_id)["created_at"][:10])
         return {"id": model_id, "name": "Credit & debit SMS" if model_id == "example-classifier" else workspace.run(model_id)["name"],
+                "description": "Custom text decision model trained on labeled examples.", "release_date": release_date,
+                "decision_endpoint": "/v1/systemone",
                 "labels": artifact["labels"], "status": "ready", "max_batch_size": 100,
                 "max_tokens": artifact["features"]["max_tokens"], "endpoint": f"/v1/models/{model_id}/predict"}
 
@@ -176,13 +192,18 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         folder = model_folder(request.path_params["model_id"])
         return JSONResponse(json.loads((folder / "report.json").read_text(encoding="utf-8")))
 
-    def infer(model_id, texts):
+    def infer(model_id, texts, with_usage=False):
         with inference_lock:
             folder = model_folder(model_id)
             if model_id not in loaded:
                 loaded.clear()
                 loaded[model_id] = Classifier(folder / "model.json", cache_dir=cache_dir)
-            return loaded[model_id].predict(texts)
+            classifier = loaded[model_id]
+            predictions = classifier.predict(texts)
+            if with_usage:
+                tokens = classifier.encoder.tokenizer(texts, truncation=False)["input_ids"]
+                return predictions, sum(len(row) for row in tokens)
+            return predictions
 
     def authenticate_key(request, model_id=None):
         authorization = request.headers.get("authorization", "")
@@ -221,6 +242,23 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         scoped = authenticate_key(request, requested)
         result = metadata(scoped)
         return JSONResponse(result if requested else {"models": [result]})
+
+    async def systemone(request):
+        scoped = authenticate_key(request)
+        data = await body(request)
+        model = data.get("model")
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError("Provide a model ID or name returned by GET /v1/models")
+        details = metadata(scoped)
+        if model not in {scoped, details["name"]}:
+            raise HTTPException(403, "This API key does not have access to this classifier")
+        text, mappings = prepare_decision(data, details["labels"])
+        try:
+            predictions, input_tokens = await run_in_threadpool(infer, scoped, [text], True)
+        except (OSError, RuntimeError) as exc:
+            raise HTTPException(503, "Prediction is temporarily unavailable. Contact the workspace owner.") from exc
+        return JSONResponse({"model": scoped, "answers": decision_answers(predictions[0], mappings),
+                             "usage": {"input_tokens": input_tokens, "output_tokens": 0}})
 
     async def keys(request):
         model_id = request.path_params["model_id"]
@@ -291,9 +329,9 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         message = exc.detail if isinstance(exc, HTTPException) else str(exc).strip("'")
         if request.url.path.startswith("/v1/"):
             codes = {401: "invalid_api_key", 403: "model_access_denied", 404: "not_found", 405: "method_not_allowed",
-                     409: "model_not_ready", 410: "model_retired", 413: "request_too_large", 422: "invalid_request",
+                     409: "model_not_ready", 410: "model_retired", 413: "request_too_large", 415: "unsupported_media_type", 422: "invalid_request",
                      429: "rate_limit_exceeded", 503: "service_unavailable"}
-            value = {"error": {"code": codes.get(status, "request_failed"), "message": message},
+            value = {"detail": message, "error": {"code": codes.get(status, "request_failed"), "message": message},
                      "request_id": getattr(request.state, "request_id", None)}
         else:
             value = {"detail": message}
@@ -316,6 +354,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         Route("/api/models/{model_id}/keys", keys, methods=["GET", "POST"]),
         Route("/api/models/{model_id}/keys/{key_id}", keys, methods=["DELETE"]),
         Route("/v1/models", public_models), Route("/v1/models/{model_id}", public_models),
+        Route("/v1/systemone", systemone, methods=["POST"]),
         Route("/v1/models/{model_id}/predict", predict, methods=["POST"]),
         Route("/v1/openapi.json", specification),
     ]

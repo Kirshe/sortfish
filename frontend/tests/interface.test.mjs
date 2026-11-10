@@ -320,6 +320,9 @@ test("API reference is reachable and documents authentication, errors, and expor
     assert.equal(ui.dom.window.location.pathname, "/api-reference");
     assert.match(ui.document.body.textContent, /Authorization: Bearer/);
     assert.match(ui.document.body.textContent, /Retry-After/);
+    assert.match(ui.document.body.textContent, /POST.*\/v1\/systemone/);
+    assert.match(ui.document.body.textContent, /Instructions and descriptions document that task/);
+    assert.doesNotMatch(ui.document.body.textContent, /Jev|TypeSafe/);
     assert.ok(ui.document.querySelector('a[href="/v1/openapi.json"]'));
     assert.doesNotMatch(ui.document.body.textContent, /ModernBERT|TF-IDF/);
   } finally { ui.dom.window.close(); }
@@ -365,7 +368,7 @@ test("homepage explains the product, has tiered pricing, and opens Studio", asyn
   }, "/");
   try {
     await waitFor(() => ui.document.querySelector(".home-hero"));
-    assert.match(ui.document.querySelector("h1").textContent, /Your superpower/);
+    assert.match(ui.document.querySelector("h1").textContent, /Your decisions/);
     assert.equal(ui.document.querySelectorAll(".home-price-card").length, 3);
     assert.match(ui.document.querySelector(".home-price-card").textContent, /20 samples per dataset/);
     assert.equal(ui.document.querySelectorAll(".home-price-card button:disabled").length, 2);

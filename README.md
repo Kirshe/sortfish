@@ -1,6 +1,6 @@
 # Easy Classifiers
 
-Turn labeled examples into a text classifier. Upload a CSV, train, review how it performs, and use it through an API or a complete Python / ONNX export.
+Build custom decision models for your software. Train on labeled text, review evaluation results, and get structured choices, yes/no probabilities, or ordered scores through an API. Export complete Python / ONNX bundles to run predictions independently.
 
 ## Quickstart
 

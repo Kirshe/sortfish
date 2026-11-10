@@ -18,10 +18,12 @@ Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Stud
 2. Map the columns and validate the examples.
 3. Train the classifier. Training settings are chosen automatically.
 4. Review per-label performance, the confusion matrix, and mistakes. Try new texts.
-5. Create a classifier API key or download a complete export under **Use your classifier anywhere**.
+5. Create a classifier API key or download a complete export under **Connect your decision model**.
 
 Each text has one label. Labels are discovered from your data. Optional `id` and `group_id` columns retain identities and keep related examples together during evaluation. Exact duplicate texts share a group automatically. Each label needs at least three independent groups for the default split; this is a minimum to run training, not enough to establish reliable quality.
 
-When your classifier is ready, use the [prediction API](api-reference.md) or [download a standalone bundle](exports.md). To run a public service, see [hosting](hosting.md).
+Use category labels for routing, two outcomes for yes/no checks, or ordered labels for scoring. Each classifier learns one decision task from your examples.
+
+When your classifier is ready, use the [decision and batch prediction API](api-reference.md) or [download a standalone bundle](exports.md). To run a public service, see [hosting](hosting.md).
 
 The Free plan accepts up to **20 samples per dataset**. One CSV record is one sample, even when its quoted text spans several lines; headers and empty lines do not count. Uploads above the limit are rejected without saving or truncating the dataset. The 18-sample support-ticket example fits Free; the 99-sample banking example requires a higher plan. See [plans and pricing](pricing.md).

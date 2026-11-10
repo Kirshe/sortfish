@@ -469,7 +469,7 @@ function App() {
                     Your classifiers<span className="accent">.</span>
                   </h1>
                   <p>
-                    Small models, built around the labels that matter to you.
+                    Custom decision models for routing, screening, and scoring text.
                   </p>
                 </div>
                 <button className="button primary" onClick={reset}>
@@ -522,32 +522,32 @@ function App() {
                 <div>
                   <div className="eyebrow">
                     {stage === "results"
-                      ? "MADE FROM YOUR EXAMPLES"
-                      : "SMALL DATA. SOMETHING USEFUL."}
+                      ? "YOUR CUSTOM DECISION MODEL"
+                      : "TRAIN DECISIONS FOR YOUR SOFTWARE."}
                   </div>
                   <h1>
                     {stage === "results" ? (
                       <>
-                        Meet your classifier<span className="accent">.</span>
+                        Meet your decision model<span className="accent">.</span>
                       </>
                     ) : (
                       <>
                         Teach it your
                         <br />
-                        kind of text<span className="accent">.</span>
+                        decision task<span className="accent">.</span>
                       </>
                     )}
                   </h1>
                   <p>
                     {stage === "results"
                       ? `${model?.name} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
-                      : "A few labeled examples. A classifier that knows what matters to you."}
+                      : "Train a custom decision model on labeled text. Get structured answers your application can use."}
                   </p>
                 </div>
                 <div className="hero-art" aria-hidden="true">
-                  <span>Your texts</span>
+                  <span>Your text</span>
                   <b>→</b>
-                  <span>Your labels</span>
+                  <span>Your decision</span>
                 </div>
               </div>
               <div className="steps" aria-label="Classifier creation progress">
@@ -577,7 +577,7 @@ function App() {
                 ))}
                 <span className="steps-caption">
                   {stage === "data"
-                    ? "Made for your smallest useful dataset."
+                    ? "Define your decision with labeled examples."
                     : stage === "train"
                       ? "Your examples teach the labels."
                       : "Made from your examples."}
@@ -907,10 +907,9 @@ function App() {
                       )}
                     </section>
                     <div className="margin-note">
-                      <strong>A small model. Your own categories.</strong>
+                      <strong>One task. Your own decision labels.</strong>
                       <p>
-                        Your examples teach the classifier what matters. Your
-                        examples teach it which labels to choose.
+                        Use categories for routing, two outcomes for yes/no checks, or ordered labels for scoring. Train one classifier for each task.
                       </p>
                     </div>
                   </aside>
@@ -927,7 +926,7 @@ function App() {
                             ? "Learning your labels"
                             : failed
                               ? "Let’s try that again"
-                              : "Choose your starting point."}
+                              : "Train your decision model."}
                         </h2>
                         <p>
                           {training
@@ -1275,7 +1274,7 @@ function App() {
                           <span className="eyebrow accent">
                             TRY SOMETHING NEW
                           </span>
-                          <h2>What would it call this?</h2>
+                          <h2>What would your model decide?</h2>
                         </div>
                         <Icon name="chat" size={23} />
                       </div>
@@ -1373,7 +1372,7 @@ function App() {
                       </p>
                     </section>
                   </div>
-                  <div id="use-classifier"><DeveloperPanel key={model.id} model={model} api={api} post={post} rateLimit={workspace.rate_limit} /></div>
+                  <div id="use-classifier"><DeveloperPanel key={model.id} model={{ ...model, labels: Object.keys(report.seed_metrics.per_class) }} api={api} post={post} rateLimit={workspace.rate_limit} /></div>
                 </>
               )}
             </>

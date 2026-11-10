@@ -1,13 +1,13 @@
 # Documentation
 
-Easy Classifiers turns labeled text examples into classifiers that can be used through an API or exported to run independently.
+Easy Classifiers turns labeled text examples into custom decision models for routing, screening, and scoring. Use typed decisions through the API or export a classifier to run independently.
 
 ## Guides
 
 | Guide | Contents |
 | --- | --- |
 | [Getting started](getting-started.md) | Local setup, dataset requirements, and the training workflow. |
-| [API reference](api-reference.md) | Classifier API keys, prediction endpoints, responses, limits, and errors. |
+| [API reference](api-reference.md) | Classifier API keys, typed decisions, batch predictions, responses, limits, and errors. |
 | [Exports](exports.md) | Complete Python and ONNX bundles and reusable prediction examples. |
 | [Plans and pricing](pricing.md) | Dataset limits, paid-plan previews, and server configuration. |
 | [Hosting](hosting.md) | Docker deployment, HTTPS, persistent storage, and authentication. |

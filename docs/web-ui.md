@@ -49,7 +49,7 @@ Hosted deployments require a workspace access token for all `/api/` routes excep
 
 ## Public prediction API
 
-The versioned `/v1/models` endpoints require a classifier API key, including on a local deployment. Keys are scoped to one classifier. Rate limits use SQLite transactions, persist across restarts, and apply before inference. `/api-reference` and `/v1/openapi.json` are public. See [the API reference](api-reference.md) and [hosting instructions](hosting.md).
+The versioned `/v1/models` and `/v1/systemone` endpoints require a classifier API key, including on a local deployment. Keys are scoped to one classifier. The decision endpoint projects the same learned label probabilities into choice, noul, or score answers; instructions do not change the trained task. Rate limits use SQLite transactions, persist across restarts, and apply before inference. `/api-reference` and `/v1/openapi.json` are public. See [the API reference](api-reference.md) and [hosting instructions](hosting.md).
 
 Earlier lexical classifiers remain readable by the internal Python artifact loader, but are retired from the workspace, training CLI, and public API. Internal encoder identity remains in machine-readable artifacts so prediction is reproducible; it is not a user-facing training choice.
 

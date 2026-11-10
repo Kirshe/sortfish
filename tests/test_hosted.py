@@ -132,6 +132,60 @@ class HostedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertNotIn("TF-IDF", response.text)
 
+    async def test_systemone_matches_predictions_and_enforces_scopes_and_limits(self):
+        model_id = await self.trained_classifier()
+        key = self.workspace.create_key(model_id, "Decision test")
+        headers = {"Authorization": "Bearer " + key["key"]}
+        models = (await self.client.get("/v1/models", headers=headers)).json()["models"]
+        self.assertEqual(len(models), 1)
+        model = models[0]
+        self.assertIn("description", model)
+        self.assertRegex(model["release_date"], r"^\d{4}-\d{2}-\d{2}$")
+        labels = model["labels"]
+        text = "Please send my invoice."
+        original = (await self.client.post(f"/v1/models/{model_id}/predict", headers=headers,
+                                          json={"texts": [text]})).json()["predictions"][0]
+        payload = {"model": model_id, "state": text, "questions": {
+            "route": {"type": "choice", "instructions": {"task": "Route support"},
+                      "criteria": dict.fromkeys(labels)},
+            "ordered": {"type": "score", "criteria": list(reversed(labels))},
+        }}
+        response = await self.client.post("/v1/systemone", headers=headers, json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["model"], model_id)
+        self.assertEqual(result["answers"]["route"]["choice"], original["label"])
+        self.assertEqual(result["answers"]["route"]["probabilities"], original["probabilities"])
+        self.assertAlmostEqual(result["answers"]["ordered"]["score"],
+                               sum(i * original["probabilities"][label] for i, label in enumerate(reversed(labels))))
+        expected_tokens = len(self.encoder.tokenizer(text)["input_ids"])
+        self.assertEqual(result["usage"], {"input_tokens": expected_tokens, "output_tokens": 0})
+        self.assertIn("X-Request-ID", response.headers)
+        alias = await self.client.post("/v1/systemone", headers=headers, json={**payload, "model": model["name"]})
+        self.assertEqual(alias.json(), result)
+        for patch_payload, status in [
+            ({"model": "another-model"}, 403), ({"model": None}, 422),
+            ({"state": " "}, 422), ({"questions": {}}, 422),
+            ({"questions": {"x": {"type": "noul"}}}, 422),
+            ({"questions": {str(i): payload["questions"]["route"] for i in range(101)}}, 422),
+            ({"questions": {"x": {"type": "choice", "criteria": {"unknown": None}}}}, 422),
+            ({"state": "credit " * (self.encoder.metadata["max_tokens"] + 1)}, 422),
+            ({"state": "x" * 270000}, 413), ({"assets": {}}, 422),
+        ]:
+            with self.subTest(patch_payload=list(patch_payload)):
+                invalid = await self.client.post("/v1/systemone", headers=headers, json={**payload, **patch_payload})
+                self.assertEqual(invalid.status_code, status, invalid.text)
+                self.assertIn("detail", invalid.json())
+        compressed = await self.client.post("/v1/systemone", headers={**headers, "Content-Encoding": "gzip"}, content=b"compressed")
+        self.assertEqual(compressed.status_code, 415)
+        self.assertEqual((await self.client.post("/v1/systemone", json=payload)).status_code, 401)
+        self.assertEqual((await self.client.post("/v1/systemone", headers=self.admin, json=payload)).status_code, 401)
+        self.workspace.revoke_key(model_id, key["id"])
+        self.assertEqual((await self.client.post("/v1/systemone", headers=headers, json=payload)).status_code, 401)
+        spec = (await self.client.get("/v1/openapi.json")).json()
+        self.assertIn("/v1/systemone", spec["paths"])
+        self.assertIn("ScoreAnswer", spec["components"]["schemas"])
+
 
     async def test_workspace_token_rotation_invalidates_existing_sessions(self):
         await self.client.post("/api/session", json={"token": self.token})
