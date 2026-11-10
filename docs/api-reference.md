@@ -1,8 +1,8 @@
 # Decision API v1
 
-Easy Classifiers turns labeled examples into custom decision models. Send text and get a structured choice, a yes/no probability, or an ordered score that your application can use directly.
+sorteazy turns labeled examples into custom decision models. Send text and get a structured choice, a yes/no probability, or an ordered score that your application can use directly.
 
-Base URL: the origin where your service is hosted, for example `https://classifiers.example.com`. The browser reference is `/api-reference`; the OpenAPI 3.1 document is `/v1/openapi.json`.
+Base URL: the origin where your service is hosted, for example `https://your-domain.example`. Replace this placeholder with your configured domain. The browser reference is `/api-reference`; the OpenAPI 3.1 document is `/v1/openapi.json`.
 
 ## Authentication
 
@@ -12,12 +12,12 @@ Keys are shown once, stored as hashes, and can be revoked immediately. Keep keys
 
 ## Quickstart
 
-Replace the host, classifier ID, and criteria keys with your classifier's values. This example assumes a classifier trained with `billing`, `shipping`, and `technical` labels. Set `EASY_CLASSIFIERS_API_KEY` in your server environment.
+Replace the host, classifier ID, and criteria keys with your classifier's values. This example assumes a classifier trained with `billing`, `shipping`, and `technical` labels. Set `SORTEAZY_API_KEY` in your server environment.
 
 ```sh
-export EASY_CLASSIFIERS_API_KEY='YOUR_API_KEY'
+export SORTEAZY_API_KEY='YOUR_API_KEY'
 curl 'http://127.0.0.1:8000/v1/systemone' \
-  -H "Authorization: Bearer $EASY_CLASSIFIERS_API_KEY" \
+  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{
     "model": "YOUR_MODEL_ID",
@@ -39,8 +39,8 @@ import os
 import requests
 
 response = requests.post(
-    "https://YOUR_DOMAIN/v1/systemone",
-    headers={"Authorization": f"Bearer {os.environ['EASY_CLASSIFIERS_API_KEY']}"},
+    "https://your-domain.example/v1/systemone",
+    headers={"Authorization": f"Bearer {os.environ['SORTEAZY_API_KEY']}"},
     json={
         "model": "YOUR_MODEL_ID",
         "state": "Please send me an invoice.",
@@ -145,7 +145,7 @@ The existing batch route remains available:
 
 ```sh
 curl 'http://127.0.0.1:8000/v1/models/YOUR_MODEL_ID/predict' \
-  -H "Authorization: Bearer $EASY_CLASSIFIERS_API_KEY" \
+  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"texts": ["Please send me an invoice.", "Where is my parcel?"]}'
 ```

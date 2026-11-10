@@ -1,6 +1,6 @@
 # Plans and pricing
 
-The homepage at `/` introduces Easy Classifiers and includes pricing at `/#pricing`. `/pricing` also opens that section. Studio lives at `/studio`.
+The homepage at `/` introduces sorteazy and includes pricing at `/#pricing`. `/pricing` also opens that section. Studio lives at `/studio`.
 
 | Plan | Monthly price (USD) | Samples per dataset | Availability |
 | --- | ---: | ---: | --- |

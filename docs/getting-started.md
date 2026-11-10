@@ -8,9 +8,10 @@ Python 3.11+ and Node.js 20.19+ or 22.12+ are required.
 uv venv .venv
 uv pip install --python .venv/bin/python -r requirements-export.txt
 npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/bin/python -m easy_classifiers serve
+./run.sh
 ```
+
+After the initial setup, use `./run.sh` to rebuild the frontend and start the service. The script uses the project virtual environment and passes arguments to `serve`, for example `./run.sh --port 8080`. Press Ctrl+C to stop the service and its training worker.
 
 Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 

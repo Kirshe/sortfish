@@ -23,6 +23,8 @@ Vite proxies `/api` and `/v1` requests to the Python service. Rebuild the fronte
 
 ## Code map
 
+The product name is **sorteazy**. The Python module remains `easy_classifiers`, and existing `EASY_CLASSIFIERS_*` operator settings, API-key prefixes, and session cookies retain their technical names for compatibility. API client examples use `SORTEAZY_API_KEY` as a server environment variable for the bearer key.
+
 | Location | Responsibility |
 | --- | --- |
 | `easy_classifiers/data.py` | CSV validation, labels, grouping, and splits. |

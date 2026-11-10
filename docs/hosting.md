@@ -1,4 +1,4 @@
-# Hosting Easy Classifiers
+# Hosting sorteazy
 
 The included deployment serves one workspace and a versioned prediction API. Workspace access tokens protect uploads, training, exports, and API-key management. Each classifier has separately revocable prediction keys stored as SHA-256 hashes.
 
@@ -8,12 +8,14 @@ Use a Linux server with Docker Compose, persistent disk, and enough CPU memory f
 
 1. Copy `.env.example` to `.env`.
 2. Generate a workspace access token with `python -c 'import secrets; print(secrets.token_urlsafe(48))'` and put it in `EASY_CLASSIFIERS_ADMIN_TOKEN`. Tokens must contain at least 32 characters.
-3. Set `DOMAIN` to your domain and point its DNS at the server.
+3. Replace `DOMAIN=your-domain.example` in `.env` with your chosen domain and point its DNS at your server.
 4. Allow incoming TCP 80 and 443.
 5. Run `docker compose --profile public up -d --build`.
-6. Open your HTTPS domain and sign in using the workspace access token. Train a classifier, create a prediction key, and copy its API example.
+6. Open your configured HTTPS domain and sign in using the workspace access token. Train a classifier, create a prediction key, and copy its API example.
 
 Caddy obtains and renews TLS certificates. The application port is bound only to the server's loopback interface. The proxy preserves the public host and scheme so secure session cookies work. The proxy is the only network peer of the application container; Uvicorn's forwarded headers are enabled for that peer by the container's proxy configuration.
+
+The repository prepares the domain configuration; it does not register the domain, update DNS, or publish the service. The public URL becomes available after those deployment steps are complete.
 
 The named `classifier_data` volume stores datasets, SQLite metadata, prediction files, and exports. Back up the entire volume consistently, including SQLite WAL files, or stop the service while copying it. `docker compose down` preserves volumes; `docker compose down -v` deletes them.
 

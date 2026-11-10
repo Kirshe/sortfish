@@ -39,7 +39,7 @@ function Arrow({ diagonal = false }) {
 }
 
 function Brand() {
-  return <a className="home-brand" href="/" aria-label="Easy Classifiers home"><span className="brand-icon" aria-hidden="true"><i /><i /><i /><i /></span><span>easy classifiers<span className="accent">.</span></span></a>;
+  return <a className="home-brand" href="/" aria-label="sorteazy home"><span className="brand-icon" aria-hidden="true"><i /><i /><i /><i /></span><span>sort<span className="accent">eazy</span></span></a>;
 }
 
 export function Home({ onOpenStudio }) {
@@ -51,7 +51,7 @@ export function Home({ onOpenStudio }) {
   const freeLimit = plans.find(plan => plan.id === "free")?.sample_limit || 20;
   useEffect(() => {
     let active = true;
-    document.title = "Easy Classifiers — custom decisions for your software.";
+    document.title = "sorteazy — custom decisions for your software.";
     fetch("/api/plans").then(response => {
       if (!response.ok) throw new Error("Plans unavailable");
       return response.json();

@@ -1,6 +1,6 @@
 # Documentation
 
-Easy Classifiers turns labeled text examples into custom decision models for routing, screening, and scoring. Use typed decisions through the API or export a classifier to run independently.
+sorteazy turns labeled text examples into custom decision models for routing, screening, and scoring. Use typed decisions through the API or export a classifier to run independently.
 
 ## Guides
 

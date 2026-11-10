@@ -1,4 +1,4 @@
-# Easy Classifiers
+# sorteazy
 
 Build custom decision models for your software. Train on labeled text, review evaluation results, and get structured choices, yes/no probabilities, or ordered scores through an API. Export complete Python / ONNX bundles to run predictions independently.
 
@@ -10,8 +10,7 @@ Python 3.11+ and Node.js 20.19+ or 22.12+ are required. Run from the repository 
 uv venv .venv
 uv pip install --python .venv/bin/python -r requirements-export.txt
 npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/bin/python -m easy_classifiers serve
+./run.sh
 ```
 
 Open http://127.0.0.1:8000 for the homepage and pricing. Select **Open Studio** or visit `/studio` to create a classifier. The first training run downloads the required prediction files; later runs reuse the cache.

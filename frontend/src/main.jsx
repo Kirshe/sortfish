@@ -128,7 +128,7 @@ function App() {
   const navigation = useRef(0);
 
   useEffect(() => {
-    document.title = stage === "docs" ? "API reference — Easy Classifiers" : "Studio — Easy Classifiers";
+    document.title = stage === "docs" ? "API reference — sorteazy" : "Studio — sorteazy";
   }, [stage]);
 
   useEffect(() => {
@@ -376,7 +376,7 @@ function App() {
             <button
               className="brand"
               onClick={() => window.location.assign("/")}
-              aria-label="Easy Classifiers home"
+              aria-label="sorteazy home"
             >
               <span className="brand-icon" aria-hidden="true">
                 <i />
@@ -385,7 +385,7 @@ function App() {
                 <i />
               </span>
               <span>
-                easy classifiers<span className="brand-period">.</span>
+                sort<span className="brand-period">eazy</span>
               </span>
             </button>
             <nav aria-label="Main navigation">
@@ -433,7 +433,7 @@ function App() {
                 await api("/session", { method: "DELETE" }); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); setStage("data");
               }}>Sign out</button>}
               <span className="avatar" aria-label="Workspace">
-                EC
+                SE
               </span>
             </div>
           </div>
@@ -1381,7 +1381,7 @@ function App() {
             <span>
               <span className="status-dot" /> Your classifiers stay in your workspace.
             </span>
-            <span>easy classifiers · Studio</span>
+            <span>sorteazy · Studio</span>
           </footer>
         </main>
       </div>
