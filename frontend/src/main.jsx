@@ -904,7 +904,7 @@ function App() {
                       ) : (
                         <>
                           <p className="summary-intro">
-                            {inputType === "image" ? "Create at least two labels, then add varied images for each. At least three independent groups per label are required; five or more are recommended." : "All you need is a text column and a label column."}
+                            {inputType === "image" ? "Two classes are enough. Add at least three independent images per class for training and evaluation; five or more are recommended. Related images count as one group." : "All you need is a text column and a label column."}
                           </p>
                           {inputType !== "image" && <div className="csv-example">
                             <div>
@@ -927,9 +927,7 @@ function App() {
                           <div className="small-note">
                             <Icon name="info" size={16} />
                             <p>
-                              Use at least 3 independent examples per label to
-                              run training and evaluation. More varied examples
-                              help your model learn.
+                              {inputType === "image" ? "The image count is per class; you do not need three classes." : "Use at least 3 independent examples per label to run training and evaluation. More varied examples help your model learn."}
                             </p>
                           </div>
                           <button

@@ -12,7 +12,7 @@ Train a classifier to assign one of your labels to each image, then use it throu
 6. Review the held-out metrics, per-label performance, confusion matrix, and mistake thumbnails. Try new files in the image playground.
 7. Under **Connect your decision model**, create a classifier API key or download either standalone bundle format.
 
-An initial two-class dataset might contain 5–10 varied images per label. Three independent groups per label is the minimum for the default training, validation, and test splits. More representative examples are needed to assess useful quality. Ten total images do not support a task with ten labels under this evaluation policy.
+**Two classes is the minimum.** You do not need three classes. An initial two-class dataset might contain 5–10 varied images per class. The separate minimum of three independent image groups per class allows the default training, validation, and test splits. More representative examples are needed to assess useful quality. Ten total images do not support a task with ten labels under this evaluation policy.
 
 Use variation in subjects, backgrounds, lighting, and camera angles. Avoid treating many nearly identical photos as independent examples. Each prediction always chooses one training label; include representative examples of an “other” label if that is part of your task.
 

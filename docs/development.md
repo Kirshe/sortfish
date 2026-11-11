@@ -11,6 +11,33 @@ npm --prefix frontend run test:integration
 
 Integration checks require cached prediction files for both text and images and use a real background worker, with the built React app in a DOM environment. Browser checks use `npm --prefix frontend run test:e2e` against a running server; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if needed. They cover text and image uploads, held-out evaluation, hosted predictions, complete exports, and restart. Small local encoder fixtures in the Python suite check correctness without establishing real-world accuracy. See [architecture and development notes](web-ui.md).
 
+## Real-photo workflow check
+
+The opt-in photo check uses two classes, cat and dog, from the [Oxford-IIIT Pet dataset](https://www.robots.ox.ac.uk/~vgg/data/pets/) through its [image-dataset mirror](https://huggingface.co/datasets/timm/oxford-iiit-pet). The dataset is distributed under CC BY-SA 4.0 and the original image owners retain copyright. The preparation command downloads 30 unmodified images into the ignored `.cache/image-flow-real-photos/` directory, with attribution, source IDs, and content hashes. It selects 20 dataset images and 10 separate prediction inputs without measuring their classifier results.
+
+```sh
+.venv/bin/python scripts/prepare_image_smoke.py
+npm --prefix frontend run build
+```
+
+Start an isolated local workspace in another terminal, keeping existing workspace state separate:
+
+```sh
+.venv/bin/python -m easy_classifiers serve \
+  --workspace /tmp/sorteazy-photo-smoke --port 8018
+```
+
+Then run the browser check:
+
+```sh
+EASY_CLASSIFIERS_URL=http://127.0.0.1:8018 \
+  npm --prefix frontend run test:real-images
+```
+
+Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed browser if necessary. `IMAGE_SMOKE_MANIFEST` can select another manifest prepared by the script. The check verifies the two-class minimum, rejection of one class, labeled uploads, training, held-out evaluation, new-image playground and API predictions, Python and ONNX download parity, reopening a saved classifier, and key revocation. Extracted bundles run in isolated Python processes without application imports. Reports, ZIP downloads, and screenshots stay in ignored `frontend/test-results/real-images/`. API-key secrets are not written into the report.
+
+The uploaded 20-image dataset produces 16 fitted images and four held-out images under the default split. The separate 10-photo check exercises prediction and export consistency. Exact image hashes differ, but subject-level relationships are unknown. These small checks establish workflow behavior, not production accuracy. Network downloads are never part of the default unit-test suite.
+
 ## Frontend development
 
 Keep the Python service running on port 8000 and start Vite:

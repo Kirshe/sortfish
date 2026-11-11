@@ -45,11 +45,11 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     finally { setBusy(false); }
   }
   return <section className="panel image-dataset-panel" aria-label="Image dataset">
-    <div className="panel-heading"><div><h2>Teach it with labeled images.</h2><p>Create labels and add images to each one. Start with at least five varied images per label.</p></div><span className="section-tag">IMAGES</span></div>
+    <div className="panel-heading"><div><h2>Teach it with labeled images.</h2><p>Start with two classes and add images to each one. Five or more varied images per class are recommended.</p></div><span className="section-tag">IMAGES</span></div>
     <label className="field-label" htmlFor="project-name">CLASSIFIER NAME</label>
     <input id="project-name" className="text-input" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Product photo sorting" maxLength={120} />
     <fieldset disabled={busy} className="image-labels">
-      <legend>Your labels</legend>
+      <legend>Your classes · minimum 2</legend>
       {classes.map(label => <div className="image-label-card" key={label.id}>
         <label className="field-label">Label name<input className="text-input" aria-label={`Label ${label.id + 1} name`} value={label.name} onChange={event => rename(label.id, event.target.value)} maxLength={200} /></label>
         <label className="field-label">Add images for {label.name || "this label"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { addFiles(event.target.files, label.id); event.target.value = ""; }} /></label>

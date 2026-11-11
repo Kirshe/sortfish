@@ -431,6 +431,9 @@ test("image labels, multipart upload, training, image playground, and applicable
     await waitFor(() => ui.document.querySelector(".drop-zone"));
     ui.button("Image classification").click();
     await waitFor(() => ui.document.querySelector(".image-dataset-panel"));
+    assert.equal(ui.document.querySelectorAll(".image-label-card").length, 2);
+    assert.match(ui.document.querySelector(".image-labels legend").textContent, /minimum 2/);
+    assert.match(ui.document.body.textContent, /do not need three classes/);
     ui.input("#project-name", "Photo sorting");
     ui.input('input[aria-label="Label 1 name"]', "Red");
     ui.input('input[aria-label="Label 2 name"]', "Blue");

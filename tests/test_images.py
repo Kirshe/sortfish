@@ -59,6 +59,17 @@ class ImageFixtures:
 
 
 class ImageTests(ImageFixtures, unittest.TestCase):
+    def test_two_classes_are_accepted_and_one_class_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Workspace(directory)
+            images = [picture(i, j) for j in range(2) for i in range(3)]
+            manifest = [{"label": label} for label in ("cat", "dog") for _ in range(3)]
+            dataset = workspace.upload_images("Two classes", images, manifest)
+            self.assertEqual(dataset["summary"]["labels"], ["cat", "dog"])
+            self.assertEqual(dataset["summary"]["messages_by_label"], {"cat": 3, "dog": 3})
+            with self.assertRaisesRegex(ValueError, "at least two distinct labels"):
+                workspace.upload_images("One class", images[:3], [{"label": "cat"}] * 3)
+
     def test_preprocessing_color_orientation_duplicates_and_bad_inputs(self):
         self.assertEqual(preprocess_image(picture()).shape, (3, 224, 224))
         self.assertEqual(preprocess_image(picture(mode="L")).dtype, np.float32)

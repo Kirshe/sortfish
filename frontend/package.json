@@ -8,7 +8,8 @@
     "build": "vite build",
     "test": "node tests/interface.test.mjs",
     "test:integration": "npm run build && node tests/integration.mjs",
-    "test:e2e": "node tests/workflow.mjs"
+    "test:e2e": "node tests/workflow.mjs",
+    "test:real-images": "node tests/real-images.mjs"
   },
   "dependencies": {
     "react": "19.2.4",
