@@ -61,8 +61,11 @@ class FishExampleWebTests(unittest.IsolatedAsyncioTestCase):
     async def test_ready_examples_keys_and_legacy_classifier_access(self):
         self.assertEqual((await self.client.get("/api/workspace")).status_code, 401)
         workspace = (await self.client.get("/api/workspace", headers=self.admin)).json()
-        self.assertEqual([item["id"] for item in workspace["models"]], ["fish-images", "fish-text"])
-        self.assertEqual({item["input_type"] for item in workspace["models"]}, {"image", "text"})
+        self.assertEqual([item["id"] for item in workspace["models"]], ["example-classifier"])
+        self.assertFalse(any(item["id"].startswith("fish-") for item in workspace["models"]))
+        tutorial_datasets = [item for item in workspace["examples"] if item["id"].startswith("fish-")]
+        self.assertEqual({item["input_type"] for item in tutorial_datasets}, {"image", "text"})
+        self.assertTrue(all(item["samples"] <= 20 for item in tutorial_datasets))
         self.assertTrue(all(item["example"] and item["status"] == "ready" for item in workspace["models"]))
         for model_id in ["fish-images", "fish-text", "example-classifier"]:
             response = await self.client.get(f"/api/models/{model_id}/report", headers=self.admin)

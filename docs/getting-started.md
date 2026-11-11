@@ -15,7 +15,7 @@ After the initial setup, use `./run.sh` to rebuild the frontend and start the se
 
 Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 
-To try a classifier immediately, choose **Open example classifier** in either Builder or find **Fish types** and **Fish care messages** in **Your classifiers**. Their playgrounds, scoped API keys, and complete downloads work like your own trained classifiers. Use **Load example dataset** to train a copy. See [fish examples](fish-examples.md) for labels, sources, and limitations.
+New to Studio? Start the optional **Image tutorial** or **Text tutorial** to learn with a fish dataset. You’ll review and validate labeled examples, train a new classifier, inspect its evaluation, and make a prediction. Choose **Skip tutorial** to use your own data immediately. See the [Studio training tutorial](fish-examples.md) for details.
 
 1. Select **Text classification** or **Image classification**. Both builders offer **Add examples** and **Import file**.
 2. Add classes and labeled examples by hand, or import a text CSV or an image ZIP. Map CSV columns if needed, validate the examples, and review the dataset summary. See the [image workflow](image-classification.md) for ZIP layout and image previews.

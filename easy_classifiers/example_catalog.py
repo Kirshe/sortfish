@@ -13,6 +13,8 @@ EXAMPLES = {
     "credit-debit": {"name": "Credit & debit SMS", "path": ROOT / "data/processed/credit-debit.csv",
                      "input_type": "text", "samples": 99, "label_count": 2},
 }
+# Saved examples remain addressable for existing API keys. Studio teaches
+# training with EXAMPLES rather than featuring these pre-trained classifiers.
 INCLUDED_MODELS = {
     "fish-images": {"name": "Fish types", "folder": ROOT / "artifacts/fish-images",
                     "description": "Example: sort goldfish and clownfish photos. Chooses between these two types only."},

@@ -1,41 +1,39 @@
-# Fish examples
+# Studio training tutorial
 
-sortfish includes two trained classifiers in **Your classifiers**, also available through **Open example classifier** in each Builder. Opening one goes straight to its evaluation, prediction playground, API keys, and Python or ONNX download. No training run is needed to try an included classifier. The first prediction or export downloads its prediction files if they are not already cached.
+The website is named **sortfish**; its Builder supports classification tasks using your own text or images. Fish datasets are used for the optional Studio tutorial.
 
-| Classifier | ID | Labels | Dataset |
-| --- | --- | --- | --- |
-| Fish types | `fish-images` | `goldfish`, `clownfish` | [16 attributed photographs](../examples/fish-images/README.md) |
-| Fish care messages | `fish-text` | `feeding`, `water_quality`, `tank_setup` | [18 original text samples](../examples/fish-text.csv) |
+When a user opens Studio, **Learn to train your first classifier** offers an **Image tutorial** and a **Text tutorial**. Loading an example does not start training. The user creates a real dataset and training run in the current workspace, using the same validation, worker, evaluation, prediction, API-key, and export paths as their own classifier.
 
-Use **Load example dataset** in either Builder to train your own copy. Both datasets fit Free's 20-sample limit. Text and image inputs belong to separate classifiers. The existing support-ticket dataset remains available, and the larger banking dataset still obeys the workspace plan limit. Existing keys and requests for the older `example-classifier` ID continue to work.
+## Walkthrough
 
-The fish image classifier only distinguishes the two listed types. It always selects one of them for every image, including other fish, drawings, or unrelated objects. The text example routes messages by topic; it does not answer aquarium questions or provide care advice. The homepage is an illustrative preview; the Studio playground runs the actual trained classifiers.
+1. Choose **Start image tutorial** or **Start text tutorial**. Review the labeled photos or text and, for text, the column mapping.
+2. Select **Validate example dataset**. Review the sample count, class balance, and training/evaluation split. Loading a tutorial dataset observes the workspace plan limit.
+3. Select **Continue tutorial**, then **Train classifier**. Follow the actual background-worker progress. A first run may need a few minutes to download prediction files.
+4. Inspect the held-out score, per-label results, confusion matrix, and mistakes. Select **Try your classifier** to move to the prediction playground.
+5. Choose **Use goldfish sample**, **Use clownfish sample**, or **Use sample text**, then run a prediction. Users can also supply their own input. The sample photos are part of the tutorial dataset, so these predictions are practice with the controls, not an independent quality test.
+6. The final tutorial step explains where to create an API key or download a complete Python or ONNX bundle. **Finish tutorial** keeps the results open. **Build with your own data** opens a fresh Builder; the trained tutorial classifier remains in **Your classifiers**.
 
-## Sources and evaluation
+**Skip tutorial** leaves the normal Builder available. **Exit tutorial** removes the guidance while retaining any dataset or trained run already created. Dismissal is remembered in that browser; **Training tutorial** in an empty Builder opens it again. Progress through an active walkthrough is held in the current page; after a reload, saved runs remain in the classifier library. Visiting the library or another classifier leaves the walkthrough.
 
-The photos are Wikimedia Commons thumbnails with individual CC0, public-domain, CC BY, or CC BY-SA terms. [Photo attribution](../examples/fish-images/README.md) and the [source manifest](../examples/fish-images/sources.json) include creators, source pages, license links, and hashes of the distributed bytes. Known photo sequences from the same session were excluded; one photographer per class was selected for each image. Unknown relationships between subjects may remain. Homepage photos have visible credit links. Uploaded user images remain private to the workspace.
+## Datasets and sources
 
-The fish-care texts were written as synthetic examples for this project. They are not real customer conversations, independently collected evaluation data, or a source of fish-care facts.
+| Tutorial | Labels | Dataset |
+| --- | --- | --- |
+| Image | `goldfish`, `clownfish` | [16 attributed photographs](../examples/fish-images/README.md) |
+| Text | `feeding`, `water_quality`, `tank_setup` | [18 original text samples](../examples/fish-text.csv) |
 
-Training uses the normal grouped holdout, training-only cross-validation, and frozen prediction files. Saved heads use only the training partition. The image example uses 12 training photos and four held-out photos; all four were classified correctly. The text example uses 12 training messages and six held-out messages; five were classified correctly. These tiny results demonstrate the workflow and do not establish production performance. The classes and sample selection were fixed before training; no changes were made in response to the holdout scores. See the saved [image evaluation](../artifacts/fish-images/report.md), [text evaluation](../artifacts/fish-text/report.md), and [evaluation guidance](evaluation.md).
+Both datasets fit Free's 20-sample limit. Image and text inputs belong to separate classifiers. Other tasks, names, and labels remain yours to define. Support-ticket and banking example datasets are still available through the normal text Builder, with their existing plan limits.
 
-## Rebuild the included classifiers
+The photos are Wikimedia Commons thumbnails with individual CC0, public-domain, CC BY, or CC BY-SA terms. [Attribution](../examples/fish-images/README.md) and the [source manifest](../examples/fish-images/sources.json) include creators, source pages, license links, and hashes of the distributed bytes. Known photo sequences from the same session were excluded; one photographer per class was selected for each image. Unknown relationships between subjects may remain. Tutorial sample buttons show creator and license links. Uploaded user images remain private to the workspace.
 
-Install the normal project dependencies, then run from the repository root:
+The fish-care texts are original synthetic examples, not real customer conversations or fish-care advice. The text task routes messages by topic; it does not answer the questions. The image classifier always chooses one of the two trained types, including for unrelated images.
 
-```sh
-.venv/bin/python scripts/train_fish_examples.py
-# Once prediction files are cached:
-.venv/bin/python scripts/train_fish_examples.py --offline
-```
+## Evaluation and saved examples
 
-This uses the same dataset validation, preprocessing, split, parameter selection, and persistence code as Studio. It writes the small heads, reports, predictions, and split manifests to `artifacts/fish-images/` and `artifacts/fish-text/`. Encoder revisions and preprocessing metadata are recorded in each saved model. Training images are not added to export bundles; exported bundles contain the complete prediction weights and a standalone runtime.
+Training uses the normal grouped holdout and training-only cross-validation. With the default seed, the image dataset uses 12 training photos and four held-out photos; the text dataset uses 12 training messages and six held-out messages. These tiny holdouts demonstrate the workflow and do not establish production performance. See [evaluation guidance](evaluation.md).
 
-To exercise image ZIP import with the bundled photos:
+Saved example artifacts from the earlier implementation remain addressable by `fish-images` and `fish-text` for compatibility with existing keys and requests. They are not shown as ready-made fish classifiers in the Builder or library. The older `example-classifier` ID also remains available. The tutorial always creates a new training run rather than using these saved heads.
 
-```sh
-cd examples/fish-images
-zip -r /tmp/fish-types.zip labels.csv images README.md sources.json
-```
+To reproduce the archived reference results (four of four photos and five of six messages correct), maintainers can run `.venv/bin/python scripts/train_fish_examples.py --offline` after caching the prediction files. The script records encoder identity, preprocessing, training-only selection, and split manifests under `artifacts/fish-images/` and `artifacts/fish-text/`; the [image report](../artifacts/fish-images/report.md) and [text report](../artifacts/fish-text/report.md) describe these demonstration results. These scores were not used to change the examples.
 
-Choose **Image classification → Import file**, upload that ZIP, and validate it. Labels and group IDs come from `labels.csv`; images retain their attribution files in the ZIP. The normal import limits apply.
+To practice ZIP import separately, zip `labels.csv`, `images/`, `README.md`, and `sources.json` from `examples/fish-images/` and upload the ZIP through **Image classification → Import file**. The standard [image import rules](image-classification.md) apply.

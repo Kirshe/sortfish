@@ -8,9 +8,9 @@ export function CodeBlock({ code, language = "python" }) {
   }}>{copied ? "Copied" : "Copy"}</button></div><pre><code>{code}</code></pre></div>;
 }
 
-function samples(modelId, origin, labels, mode) {
+function samples(modelId, origin, labels, mode, exampleText) {
   const decision = mode === "Decision API";
-  const sampleText = modelId === "fish-text" ? "Which pellets should I feed my fish?" : "Please send me an invoice.";
+  const sampleText = exampleText || (modelId === "fish-text" ? "Which pellets should I feed my fish?" : "Please send me an invoice.");
   const url = decision ? `${origin}/v1/systemone` : `${origin}/v1/models/${modelId}/predict`;
   const payload = decision ? {
     model: modelId,
@@ -37,11 +37,11 @@ function imageSamples(modelId, origin) {
   };
 }
 
-export function ApiSamples({ modelId = "YOUR_MODEL_ID", labels = ["billing", "shipping", "technical"], inputType = "text" }) {
+export function ApiSamples({ modelId = "YOUR_MODEL_ID", labels = ["billing", "shipping", "technical"], inputType = "text", exampleText }) {
   const [language, setLanguage] = useState("cURL");
   const [mode, setMode] = useState("Decision API");
   const image = inputType === "image";
-  const code = image ? imageSamples(modelId, window.location.origin) : samples(modelId, window.location.origin, labels, mode);
+  const code = image ? imageSamples(modelId, window.location.origin) : samples(modelId, window.location.origin, labels, mode, exampleText);
   return <>{!image && <div className="segmented code-tabs" aria-label="API format">{["Decision API", "Batch prediction"].map(value => <button key={value} className={value === mode ? "selected" : ""} onClick={() => setMode(value)}>{value}</button>)}</div>}<div className="segmented code-tabs" aria-label="Code language">{Object.keys(code).map(value => <button key={value} className={value === language ? "selected" : ""} onClick={() => setLanguage(value)}>{value}</button>)}</div><CodeBlock code={code[language]} language={language} /><p className="muted fine-print">{image ? "Send 1–10 images as multipart files. image_index identifies each input, starting at zero. Let your HTTP client set the multipart Content-Type and boundary." : mode === "Decision API" ? "Choice criteria keys must match all your trained labels. Instructions describe the task; training defines its behavior." : "Send up to 100 texts. Results stay in input order."}</p></>;
 }
 
@@ -104,7 +104,7 @@ export function DeveloperPanel({ model, api, post, rateLimit = 60 }) {
       {newKey && <div className="new-key" role="status"><strong>Save your key now. It won’t be shown again.</strong><CodeBlock code={newKey} language="API key" /><button className="text-link" onClick={() => setNewKey(null)}>I’ve saved it · Hide key</button></div>}
       {keys.length > 0 && <ul className="key-list">{keys.map(key => <li key={key.id}><div><strong>{key.name}</strong><small>{key.prefix}… · {key.revoked_at ? "Revoked" : `${key.request_count || 0} requests`}</small></div>{!key.revoked_at && <button className="text-link revoke-key" disabled={busy} onClick={() => revokeKey(key)}>Revoke</button>}</li>)}</ul>}
       <p className="muted fine-print">Keep keys on your server. {image ? "Up to 10 images per request" : "Up to 100 questions or 100 batch texts per request"} · {rateLimit} requests per key per minute.</p>
-      <ApiSamples modelId={model.id} labels={model.labels || model.result?.labels} inputType={model.input_type} />
+      <ApiSamples modelId={model.id} labels={model.labels || model.result?.labels} inputType={model.input_type} exampleText={model.example_text} />
     </div><div className="developer-section">
       <h3>Run it yourself</h3><p>Download all prediction weights, {image ? "image preprocessing" : "the tokenizer"}, a standalone loader, and a working example. No connection to this service is needed.</p>
       <div className="segmented code-tabs" aria-label="Export format">{[["python", "Python bundle"], ["onnx", "ONNX bundle"]].map(([value, title]) => <button key={value} className={value === format ? "selected" : ""} disabled={exporting} onClick={() => setFormat(value)}>{title}</button>)}</div>
@@ -112,7 +112,7 @@ export function DeveloperPanel({ model, api, post, rateLimit = 60 }) {
       <a className={`button dark small ${exporting ? "disabled" : ""}`} href={`/api/models/${model.id}/download?format=${format}`} onClick={exporting ? event => event.preventDefault() : download}>{exporting ? "Preparing download…" : `Download ${format === "python" ? "Python" : "ONNX"} bundle`}</a>
       <p className="muted fine-print">Complete bundles include prediction weights and can be several hundred MB. The first export may take a few minutes.</p>
       <CodeBlock language="shell" code={"python -m pip install -r requirements.txt\npython predict.py"} />
-      <CodeBlock code={`from classifier import Classifier\n\nclassifier = Classifier("/path/to/extracted-bundle")\nresults = classifier.predict([${image ? '"/path/to/image.jpg"' : model.id === "fish-text" ? '"Which pellets should I feed my fish?"' : '"Please send me an invoice."'}])\nprint(results)`} />
+      <CodeBlock code={`from classifier import Classifier\n\nclassifier = Classifier("/path/to/extracted-bundle")\nresults = classifier.predict([${image ? '"/path/to/image.jpg"' : JSON.stringify(model.example_text || (model.id === "fish-text" ? "Which pellets should I feed my fish?" : "Please send me an invoice."))}])\nprint(results)`} />
     </div></div>
   </section>;
 }

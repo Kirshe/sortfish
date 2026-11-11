@@ -1,4 +1,4 @@
-# Fish image example
+# Fish image tutorial dataset
 
 Sixteen photographs: eight goldfish and eight ocellaris clownfish. These are a small workflow demonstration, not a fish-identification benchmark. The classifier always chooses one of these two labels, including for unrelated images.
 
@@ -27,4 +27,4 @@ Images are unmodified Wikimedia thumbnails (up to 960 pixels wide), except for r
 
 The machine-readable [source manifest](sources.json) records the file pages, creators, license links, thumbnail URLs, and SHA-256 hashes of the exact distributed bytes.
 
-To try ZIP import, zip this directory so `labels.csv` and `images/` remain together. Training examples and the included classifiers use the same preprocessing and training pipeline as user datasets. See the [fish examples guide](../../docs/fish-examples.md) for rebuilding the classifiers and evaluation limitations.
+To try ZIP import, zip this directory so `labels.csv` and `images/` remain together. The tutorial uses the same preprocessing and training pipeline as user datasets. See the [fish examples guide](../../docs/fish-examples.md) for the guided training flow, saved reference results, and evaluation limitations.

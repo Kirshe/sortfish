@@ -2297,8 +2297,37 @@ a.nav-item { text-decoration: none; display: inline-flex; align-items: center; }
   .developer-panel > .panel-heading { flex-direction: column; }
 }
 
-.ready-example { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; padding: 20px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-light, #f0f2ff); color: var(--ink); text-align: left; }
-.ready-example > span:not(.section-tag), .example-note { font-size: 13px; line-height: 1.6; color: var(--muted); }
-.ready-example b { font-size: 12px; color: var(--accent); }
+.example-note { font-size: 13px; line-height: 1.6; color: var(--muted); }
 .example-note { margin-block: 0 24px; }
 .included-examples .example-card { justify-content: center; gap: 9px; }
+
+.tutorial-welcome, .tutorial-guide { margin-bottom: 28px; border-color: #ccd4fc; background: #f7f8ff; }
+.tutorial-welcome .panel-heading, .tutorial-guide .panel-heading { align-items: flex-start; gap: 18px; }
+.tutorial-welcome .panel-heading > div, .tutorial-guide .panel-heading > div { min-width: 0; }
+.tutorial-welcome .panel-heading > button, .tutorial-guide .panel-heading > button { flex-shrink: 0; }
+.tutorial-overview, .tutorial-progress { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 0; margin: 20px 0; list-style: none; font-size: 12px; color: var(--muted); }
+.tutorial-overview { counter-reset: tutorial-step; }
+.tutorial-overview li { counter-increment: tutorial-step; }
+.tutorial-overview li::before { content: counter(tutorial-step) ". "; color: var(--accent); }
+.tutorial-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 18px; }
+.tutorial-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
+.tutorial-choice:hover { border-color: var(--accent); }
+.tutorial-choice span, .tutorial-choice small { color: var(--muted); line-height: 1.5; }
+.tutorial-choice b { color: var(--accent); font-size: 12px; }
+.tutorial-progress li { display: flex; align-items: center; gap: 7px; }
+.tutorial-progress li span { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid var(--line); border-radius: 50%; }
+.tutorial-progress li.active { color: var(--accent); }
+.tutorial-progress li.active span { background: var(--accent-soft); border-color: #ccd4fc; }
+.tutorial-guide > p { line-height: 1.7; font-size: 14px; color: var(--muted); max-width: 85ch; }
+.tutorial-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.tutorial-actions:empty { display: none; }
+.tutorial-launch { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+.tutorial-samples { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; margin-block: 14px; font-size: 12px; line-height: 1.6; }
+.tutorial-samples .tutorial-actions { margin-top: 0; }
+.tutorial-samples p { margin: 0; }
+.playground-panel { scroll-margin-top: 100px; }
+@media (max-width: 600px) {
+  .tutorial-choices { grid-template-columns: 1fr; }
+  .tutorial-welcome .panel-heading, .tutorial-guide .panel-heading { flex-wrap: wrap; }
+  .tutorial-progress { gap: 10px 16px; }
+}

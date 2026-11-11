@@ -37,4 +37,4 @@ Contributor and coding-agent guidance is in [AGENTS.md](AGENTS.md).
 
 SplitEasy contributors, [Indian Payment SMS Corpus](https://github.com/skyaara/indian-payment-sms-dataset), v0.2.0, CC BY 4.0. See [download notes](data/raw/indian-payment-sms/README.md), [license](data/raw/indian-payment-sms/LICENSE.txt), and [preparation notes](data/processed/README.md).
 
-Try the included **Fish types** image classifier and **Fish care messages** text classifier in Studio, with prediction playgrounds, API keys, and portable downloads. [Example datasets, attribution, and evaluation scope](docs/fish-examples.md).
+New to training? Studio offers an optional [guided tutorial](docs/fish-examples.md) using small image and text datasets, from validation through training and prediction.

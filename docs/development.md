@@ -70,4 +70,4 @@ The product name is **sortfish**. The Python module remains `easy_classifiers`, 
 
 Architecture and private workspace routes are documented in [web-ui.md](web-ui.md). Repository contributor guidance is in [AGENTS.md](../AGENTS.md).
 
-The included fish dataset and classifier catalog is in `easy_classifiers/example_catalog.py`. Rebuild its saved heads with `.venv/bin/python scripts/train_fish_examples.py --offline` after caching the prediction files. Sources, attribution, and evaluation scope are documented in [fish examples](fish-examples.md).
+Studio tutorial components live in `frontend/src/tutorial.jsx`. They use the normal dataset validation and training endpoints with example datasets from `easy_classifiers/example_catalog.py`. Sources, tutorial behavior, and saved-artifact compatibility are documented in the [Studio tutorial](fish-examples.md).

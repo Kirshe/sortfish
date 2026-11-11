@@ -4,6 +4,7 @@ import "./style.css";
 import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
 import { Home } from "./home.jsx";
 import { FishMark } from "./brand.jsx";
+import { TutorialWelcome, TutorialGuide, tutorialWasDismissed, rememberTutorialDismissal } from "./tutorial.jsx";
 import { DatasetFilePicker, ExampleChooser, TextDatasetBuilder } from "./dataset-entry.jsx";
 import { ImageDatasetBuilder, ImagePlayground } from "./images.jsx";
 
@@ -107,6 +108,8 @@ function App() {
   const [stage, setStage] = useState(window.location.pathname === "/api-reference" ? "docs" : "data");
   const [authenticated, setAuthenticated] = useState(null);
   const [dataset, setDataset] = useState(null);
+  const [tutorial, setTutorial] = useState(null);
+  const [showTutorialWelcome, setShowTutorialWelcome] = useState(() => !tutorialWasDismissed());
   const [inputType, setInputType] = useState("text");
   const [entryMode, setEntryMode] = useState("manual");
   const [textDraft, setTextDraft] = useState(null);
@@ -184,6 +187,7 @@ function App() {
             id: next.id,
             name: next.name,
             input_type: next.settings?.input_type || "text",
+            example_text: tutorial?.inputType === "text" ? "Which pellets should I feed my fish?" : undefined,
           });
           setStage("results");
         }
@@ -198,6 +202,7 @@ function App() {
   }, [run?.id, run?.status, authenticated]);
 
   function reset() {
+    setTutorial(null);
     navigation.current += 1;
     window.history.pushState({}, "", "/studio");
     setStage("data");
@@ -250,6 +255,7 @@ function App() {
 
   function changeEntryMode(value) {
     if (value === entryMode) return;
+    setTutorial(null);
     navigation.current += 1;
     setEntryMode(value); setDataset(null); setError("");
   }
@@ -302,19 +308,50 @@ function App() {
     }
   }
 
-  async function loadExample(id) {
+  async function loadExample(id, walkthrough = false) {
     setEntryMode("import");
     const current = navigation.current;
     setBusy("Loading example");
     setError("");
     try {
       const data = await post(`/examples/${id}`);
-      if (current === navigation.current) receiveDataset(data);
+      if (current === navigation.current) receiveDataset({ ...data, example_id: id, summary: walkthrough ? null : data.summary });
     } catch (e) {
       if (current === navigation.current) setError(e.message);
     } finally {
       if (current === navigation.current) setBusy("");
     }
+  }
+
+  function dismissTutorialWelcome() {
+    rememberTutorialDismissal();
+    setShowTutorialWelcome(false);
+  }
+
+  function exitTutorial() {
+    navigation.current += 1;
+    setTutorial(null);
+    setBusy("");
+    dismissTutorialWelcome();
+  }
+
+  function startTutorial(type) {
+    reset();
+    setInputType(type);
+    setOffline(Boolean(type === "image" ? workspace.image_encoder_cached : workspace.encoder_cached));
+    setTutorial({ inputType: type, reviewed: false, predicted: false });
+    setShowTutorialWelcome(false);
+    loadExample(type === "image" ? "fish-images" : "fish-text", true);
+  }
+
+  function reviewTutorialResults() {
+    setTutorial(current => current ? { ...current, reviewed: true } : current);
+    requestAnimationFrame(() => document.querySelector(".playground-panel")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  }
+
+  function finishTutorial(buildOwn) {
+    exitTutorial();
+    if (buildOwn) reset();
   }
 
   async function validate() {
@@ -323,7 +360,7 @@ function App() {
     setBusy("Checking examples");
     try {
       const data = await post(`/datasets/${dataset.id}/validate`, mapping);
-      if (current === navigation.current) receiveDataset(data, true);
+      if (current === navigation.current) receiveDataset({ ...data, example_id: dataset.example_id }, true);
     } catch (e) {
       if (current === navigation.current) setError(e.message);
     } finally {
@@ -336,6 +373,7 @@ function App() {
     setError("");
     setBusy("Starting training");
     try {
+      setTutorial(current => current ? { ...current, reviewed: false, predicted: false } : current);
       const next = await post("/runs", {
         dataset_id: dataset.id,
         name: name || dataset.name,
@@ -361,6 +399,7 @@ function App() {
   }
 
   async function openModel(item) {
+    setTutorial(null);
     navigation.current += 1;
     const current = navigation.current;
     setError("");
@@ -410,7 +449,10 @@ function App() {
             .filter(Boolean)
         : [text];
       const result = await post(`/models/${model.id}/predict`, { texts });
-      if (current === navigation.current) setPredictions(result.predictions);
+      if (current === navigation.current) {
+        setPredictions(result.predictions);
+        setTutorial(value => value ? { ...value, predicted: true } : value);
+      }
     } catch (e) {
       if (current === navigation.current) setPredictionError(e.message);
     } finally {
@@ -428,7 +470,7 @@ function App() {
   const imageModel = report?.input_type === "image";
   const exampleUnit = (stage === "results" ? imageModel : inputType === "image") ? "images" : "texts";
 
-  const exampleContent = !dataset && <ExampleChooser inputType={inputType} examples={workspace.examples} models={workspace.models} sampleLimit={plan.sample_limit} busy={Boolean(busy)} onLoad={loadExample} onOpen={openModel} />;
+  const exampleContent = !dataset && <ExampleChooser inputType={inputType} examples={workspace.examples} sampleLimit={plan.sample_limit} busy={Boolean(busy)} onLoad={loadExample} />;
 
   if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
   if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
@@ -463,6 +505,7 @@ function App() {
                 aria-current={stage === "library" ? "page" : undefined}
                 onClick={() => {
                   navigation.current += 1;
+                  setTutorial(null);
                   setRun(null);
                   window.history.pushState({}, "", "/studio");
                   setStage("library");
@@ -477,7 +520,7 @@ function App() {
                 </span>
               </button>
               <a href="/api-reference" className={`nav-item ${stage === "docs" ? "active" : ""}`} aria-current={stage === "docs" ? "page" : undefined} onClick={event => {
-                event.preventDefault(); navigation.current += 1; setRun(null); setError("");
+                event.preventDefault(); navigation.current += 1; setTutorial(null); setRun(null); setError("");
                 window.history.pushState({}, "", "/api-reference"); setStage("docs");
               }}>API reference</a>
               <button className="button secondary header-new" onClick={reset}>
@@ -643,19 +686,23 @@ function App() {
                 </span>
               </div>
 
+              {tutorial ? <TutorialGuide tutorial={tutorial} stage={stage} ready={ready} loading={!dataset} busy={Boolean(busy)} training={training} failed={failed} predicted={tutorial.predicted} report={report}
+                onReload={() => loadExample(tutorial.inputType === "image" ? "fish-images" : "fish-text", true)} onValidate={validate} onContinue={() => setStage("train")} onReview={reviewTutorialResults} onExit={exitTutorial} onFinish={finishTutorial} />
+                : stage === "data" && !dataset && (showTutorialWelcome ? <TutorialWelcome busy={Boolean(busy) || Boolean(training)} onStart={startTutorial} onDismiss={dismissTutorialWelcome} /> : <div className="tutorial-launch"><button className="text-link" onClick={() => setShowTutorialWelcome(true)}>Training tutorial</button></div>)}
+
               {stage === "data" && (
                 <>
                 <div className="segmented modality-tabs" aria-label="Classifier input type">{[["text", "Text classification"], ["image", "Image classification"]].map(([value, title]) => <button key={value} className={inputType === value ? "selected" : ""} disabled={Boolean(busy)} onClick={() => {
                   if (inputType === value) return;
-                  navigation.current += 1; setInputType(value); setDataset(null); setError("");
+                  navigation.current += 1; setTutorial(null); setInputType(value); setDataset(null); setError("");
                   setOffline(Boolean(value === "image" ? workspace.image_encoder_cached : workspace.encoder_cached));
                 }}>{title}</button>)}</div>
                 <div className="workspace-grid">
-                  {inputType === "image" ? <ImageDatasetBuilder key={`image-${draftVersion}`} draft={imageDraft} onDraftChange={setImageDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onImport={importImageZip} onInvalidate={() => setDataset(null)} mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} exampleContent={exampleContent} /> : (
+                  {inputType === "image" ? <ImageDatasetBuilder key={`image-${draftVersion}`} draft={imageDraft} onDraftChange={setImageDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onImport={importImageZip} onInvalidate={() => setDataset(null)} mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} exampleContent={exampleContent} providedDataset={Boolean(dataset?.example_id)} onValidate={validate} /> : (
                   <TextDatasetBuilder key={`text-${draftVersion}`} draft={textDraft} onDraftChange={setTextDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit}
                     mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} onSave={saveTextDataset} onInvalidate={() => setDataset(null)}
                     importContent={<>
-                    <DatasetFilePicker format="CSV" filename={dataset?.filename} ready={ready} busy={Boolean(busy)} onFile={upload} onError={setError} sampleLimit={plan.sample_limit} />
+                    {!tutorial && <DatasetFilePicker format="CSV" filename={dataset?.filename} ready={ready} busy={Boolean(busy)} onFile={upload} onError={setError} sampleLimit={plan.sample_limit} />}
                     {dataset && (
                       <>
                         <div className="subsection-heading">
@@ -1228,7 +1275,7 @@ function App() {
                         </p>
                       </div>
                     </section>
-                    {imageModel ? <ImagePlayground key={model.id} modelId={model.id} send={sendImages} /> : <section className="panel playground-panel">
+                    {imageModel ? <ImagePlayground key={model.id} modelId={model.id} send={sendImages} tutorial={Boolean(tutorial)} onPredicted={() => setTutorial(current => current ? { ...current, predicted: true } : current)} /> : <section className="panel playground-panel">
                       <div className="panel-heading">
                         <div>
                           <span className="eyebrow accent">
@@ -1258,6 +1305,7 @@ function App() {
                           Batch
                         </button>
                       </div>
+                      {tutorial && <div className="tutorial-samples"><button type="button" className="button secondary small" onClick={() => { setBatch(false); setText("Which pellets should I feed my fish?"); setPredictions(null); }}>Use sample text</button><small>Or write a message about feeding, water quality, or tank setup.</small></div>}
                       <form onSubmit={predict}>
                         <label
                           className="field-label"

@@ -12,7 +12,7 @@ export function FileThumbnail({ file }) {
   return url ? <img className="image-thumbnail" src={url} alt={file.name} /> : <span>{file.name}</span>;
 }
 
-export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onImport, onInvalidate, mode, onModeChange, working, draft, onDraftChange, exampleContent }) {
+export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onImport, onInvalidate, mode, onModeChange, working, draft, onDraftChange, exampleContent, providedDataset = false, onValidate }) {
   const [classes, setClasses] = useState(draft?.classes || [{ id: 0, name: "Class 1" }, { id: 1, name: "Class 2" }]);
   const [examples, setExamples] = useState(draft?.examples || []);
   const [error, setError] = useState("");
@@ -55,10 +55,10 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
   }
   return <section className="panel image-dataset-panel" aria-label="Image dataset">
     <DatasetHeader inputType="image" name={name} setName={setName} mode={mode} onModeChange={value => { setError(""); onModeChange(value); }} busy={busy || working} />
-    {mode === "import" ? <>
+    {providedDataset ? <><p className="mapping-note">The example dataset is loaded below. Each photo has a label. Review the examples, then validate the dataset.</p>{!dataset?.summary && <button className="button secondary" disabled={working} onClick={onValidate}>Validate dataset</button>}</> : mode === "import" ? <>
       <DatasetFilePicker format="ZIP" filename={archive?.name} ready={Boolean(dataset?.summary)} busy={busy || working} sampleLimit={sampleLimit} onError={setError} onFile={file => { setArchive(file); setError(""); onInvalidate(); }} />
       <p className="mapping-note">Include one CSV with <code>filename,label</code> columns and the image files it lists. Paths are relative to the CSV. An optional <code>group_id</code> keeps related images together. Only listed images are imported.</p>
-      <pre className="dataset-format-example">{"filename,label\nimages/goldfish.jpg,goldfish\nimages/clownfish.jpg,clownfish"}</pre>
+      <pre className="dataset-format-example">{"filename,label\nimages/cat.jpg,cat\nimages/dog.jpg,dog"}</pre>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button className="button primary" disabled={!archive || busy || working} onClick={importArchive}>{busy ? "Checking examples…" : "Validate ZIP dataset"}</button>
     </> : <>
@@ -83,13 +83,24 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
   </section>;
 }
 
-export function ImagePlayground({ modelId, send }) {
+export function ImagePlayground({ modelId, send, tutorial = false, onPredicted }) {
   const [files, setFiles] = useState([]);
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const generation = useRef(0);
   useEffect(() => () => { generation.current += 1; }, []);
+  async function chooseSample(label) {
+    const current = ++generation.current;
+    setBusy(true); setFiles([]); setError(""); setResults(null);
+    try {
+      const response = await fetch(`/example-images/${label}-1.jpg`);
+      if (!response.ok) throw new Error("The sample photo could not be loaded. Try again or upload an image.");
+      const blob = await response.blob();
+      if (current === generation.current) setFiles([new File([blob], `${label}-sample.jpg`, { type: "image/jpeg" })]);
+    } catch (e) { if (current === generation.current) setError(e.message); }
+    finally { if (current === generation.current) setBusy(false); }
+  }
   async function predict(event) {
     event.preventDefault(); const current = generation.current;
     setBusy(true); setError(""); setResults(null);
@@ -97,12 +108,13 @@ export function ImagePlayground({ modelId, send }) {
       if (!files.length || files.length > 10) throw new Error("Choose between 1 and 10 images.");
       const form = new FormData(); files.forEach(file => form.append("images", file));
       const response = await send(`/models/${modelId}/predict`, form);
-      if (current === generation.current) setResults(response.predictions);
+      if (current === generation.current) { setResults(response.predictions); onPredicted?.(); }
     } catch (e) { if (current === generation.current) setError(e.message); }
     finally { if (current === generation.current) setBusy(false); }
   }
   return <section className="panel playground-panel" aria-label="Image playground">
     <div className="panel-heading"><div><span className="eyebrow accent">TRY SOMETHING NEW</span><h2>Classify new images.</h2></div></div>
+    {tutorial && <div className="tutorial-samples"><span>Use a photo from the tutorial dataset, or upload your own.</span><div className="tutorial-actions"><button type="button" className="button secondary small" disabled={busy} onClick={() => chooseSample("goldfish")}>Use goldfish sample</button><button type="button" className="button secondary small" disabled={busy} onClick={() => chooseSample("clownfish")}>Use clownfish sample</button></div><small>Photos: <a href="https://commons.wikimedia.org/wiki/File:Carassius_auratus_197778318.jpg" target="_blank" rel="noreferrer">Jackson Kusack · CC0</a> and <a href="https://commons.wikimedia.org/wiki/File:Amphiprion_ocellaris_(Clown_anemonefish)_by_Nick_Hobgood.jpg" target="_blank" rel="noreferrer">Nick Hobgood · CC BY-SA 3.0</a>.</small>{files.length > 0 && <p>Selected: {files.map(file => file.name).join(", ")}</p>}</div>}
     <form onSubmit={predict}><label className="field-label">Images to classify<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={event => { generation.current += 1; setFiles(Array.from(event.target.files)); setResults(null); setError(""); }} /></label>
       <p className="muted fine-print">Choose 1–10 images, up to 5 MiB and 16 megapixels each. Images are resized and center-cropped, just like your training previews.</p>
       <button className="button primary full-width" disabled={busy || !files.length}>{busy ? "Classifying…" : "Classify images"}</button></form>

@@ -376,10 +376,10 @@ test("homepage explains the product, has tiered pricing, and opens Studio", asyn
     assert.equal(ui.document.querySelectorAll(".home-price-card button:disabled").length, 2);
     assert.ok(!ui.calls.some(call => call.url === "/api/session"));
     await waitFor(() => ui.document.title.includes("sortfish"));
-    assert.equal(ui.document.querySelector('.home-example-photo img').getAttribute('src'), '/example-images/goldfish-1.jpg');
-    ui.document.querySelector('button[aria-label="Try clownfish example"]').click();
-    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Clownfish"));
-    assert.match(ui.document.querySelector('.home-photo-credit').textContent, /Nick Hobgood/);
+    assert.ok(!ui.document.querySelector('.home-example-photo'));
+    ui.document.querySelector('button[aria-label="Try shipping example"]').click();
+    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Shipping"));
+    assert.ok(!ui.document.querySelector('.home').textContent.toLowerCase().includes('goldfish'));
     ui.document.querySelector('.home-hero a[href="/studio"]').click();
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     assert.equal(ui.dom.window.location.pathname, "/studio");
@@ -566,44 +566,93 @@ test("text and image imports share the entry controls and ZIP validation shows i
 });
 
 
-test("included fish classifiers open directly from both builders and the library", async () => {
-  const models = [
-    { id: "fish-text", name: "Fish care messages", input_type: "text", status: "ready", example: true, description: "Fish care text example.", labels: classes },
-    { id: "fish-images", name: "Fish types", input_type: "image", status: "ready", example: true, description: "Goldfish and clownfish example.", labels: classes },
-  ];
-  const imageDataset = { ...dataset, input_type: "image", name: "Fish types", columns: [], summary: { ...summary, mapping: {} }, preview: [] };
+test("Studio offers an optional training tutorial without loading or training automatically", async () => {
   const ui = setup(async url => {
-    if (url === "/api/workspace") return { runs: [], models };
-    if (url === "/api/models/fish-text/report") return { ...report, input_type: "text" };
-    if (url === "/api/models/fish-images/report") return { ...report, input_type: "image" };
-    if (url === "/api/examples/fish-images") return imageDataset;
+    if (url === '/api/workspace') return { runs: [], models: [] };
     throw new Error(url);
   });
   try {
-    await waitFor(() => ui.document.querySelector('.ready-example'));
-    assert.match(ui.document.querySelector('.ready-example').textContent, /Fish care messages/);
-    ui.document.querySelector('.ready-example').click();
-    await waitFor(() => ui.document.querySelector('.playground-panel'));
-    assert.match(ui.document.querySelector('.example-note').textContent, /Fish care text example/);
-    assert.ok(!ui.calls.some(call => call.url.includes('/datasets/undefined')));
-    ui.button('New classifier').click();
-    await waitFor(() => ui.document.querySelector('.text-dataset-panel'));
-    ui.button('Image classification').click();
-    await waitFor(() => ui.document.querySelector('.ready-example')?.textContent.includes('Fish types'));
-    ui.document.querySelector('.ready-example').click();
-    await waitFor(() => ui.document.querySelector('[aria-label="Image playground"]'));
-    assert.match(ui.document.querySelector('.example-note').textContent, /Goldfish and clownfish/);
-    ui.button('Your classifiers').click();
-    await waitFor(() => ui.document.querySelectorAll('.model-card').length === 2);
-    ui.document.querySelector('.model-card').click();
-    await waitFor(() => ui.document.querySelector('.playground-panel'));
-    ui.button('New classifier').click();
-    await waitFor(() => ui.document.querySelector('.text-dataset-panel'));
-    ui.button('Image classification').click();
-    await waitFor(() => ui.document.querySelector('.image-dataset-panel'));
-    const imageExample = [...ui.document.querySelectorAll('.example-card')].find(item => item.textContent.includes('Fish types'));
-    imageExample.click();
+    await waitFor(() => ui.document.querySelector('.tutorial-welcome'));
+    assert.match(ui.document.querySelector('.tutorial-welcome').textContent, /same steps with your own text or images/);
+    assert.equal(ui.document.querySelectorAll('.tutorial-choice').length, 2);
+    assert.ok(!ui.document.querySelector('.ready-example'));
+    assert.ok(!ui.calls.some(call => call.url.includes('/examples/') || call.url === '/api/runs'));
+    ui.button('Skip tutorial').click();
+    await waitFor(() => !ui.document.querySelector('.tutorial-welcome'));
+    assert.equal(ui.dom.window.localStorage.getItem('sortfish.studioTutorial.dismissed'), 'true');
+    ui.button('Training tutorial').click();
+    await waitFor(() => ui.document.querySelector('.tutorial-welcome'));
+  } finally { ui.dom.window.close(); }
+});
+
+for (const inputType of ['text', 'image']) test(`${inputType} tutorial validates, trains a new classifier, evaluates, and finishes`, async () => {
+  const image = inputType === 'image';
+  const demo = { ...dataset, input_type: inputType, name: image ? 'Fish types' : 'Fish care messages', ...(image ? { columns: [], preview: [{ id: 'image-1', label: 'goldfish', url: '/api/datasets/dataset-1/images/image-1' }], summary: { ...summary, mapping: {} } } : {}) };
+  const tutorialRun = { ...queued, settings: { ...queued.settings, input_type: inputType } };
+  let validated = false;
+  const ui = setup(async (url, payload) => {
+    if (url === '/api/workspace') return { runs: [], models: [], encoder_cached: true, image_encoder_cached: true };
+    if (url === `/api/examples/fish-${image ? 'images' : 'text'}`) return demo;
+    if (url === '/api/datasets/dataset-1/validate') { validated = true; return demo; }
+    if (url === '/api/runs') { assert.equal(validated, true); assert.equal(payload.dataset_id, demo.id); return tutorialRun; }
+    if (url === '/api/runs/run-1') return { ...tutorialRun, status: 'succeeded', progress: 100 };
+    if (url === '/api/models/run-1/report') return { ...report, input_type: inputType };
+    if (url === '/api/models/run-1/predict') return { predictions: image ? [{ image_index: 0, label: 'goldfish', probabilities: { goldfish: .8, clownfish: .2 } }] : [{ text: payload.texts[0], label: 'feeding', probabilities: { feeding: .8, tank_setup: .1, water_quality: .1 } }] };
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector('.tutorial-welcome'));
+    ui.button(image ? 'Start image tutorial' : 'Start text tutorial').click();
+    await waitFor(() => ui.document.querySelector('.tutorial-guide') && ui.document.querySelector('#project-name')?.value === demo.name);
+    assert.ok(!ui.calls.some(call => call.url === '/api/runs' || call.url.includes('/report')));
+    assert.equal(ui.document.querySelector('.ready-note'), null);
+    ui.button('Validate example dataset').click();
     await waitFor(() => ui.document.querySelector('.ready-note'));
-    assert.equal(ui.button('Import file').getAttribute('aria-pressed'), 'true');
+    ui.button('Continue tutorial').click();
+    await waitFor(() => ui.document.querySelector('.training-summary'));
+    ui.button('Train classifier').click();
+    await waitFor(() => ui.document.querySelector('.results-toolbar'));
+    assert.match(ui.document.querySelector('.tutorial-guide h2').textContent, /Check how well it learned/);
+    if (!image) assert.match(ui.document.querySelector('.developer-panel .code-block code').textContent, /Which pellets/);
+    ui.button('Try your classifier').click();
+    await waitFor(() => ui.document.querySelector('.tutorial-guide h2').textContent.includes('Try a prediction'));
+    if (image) {
+      assert.ok(ui.button('Use goldfish sample'));
+      const field = ui.document.querySelector('.playground-panel input[type=file]');
+      Object.defineProperty(field, 'files', { value: [new ui.dom.window.File(['sample'], 'my-photo.jpg', { type: 'image/jpeg' })] });
+      field.dispatchEvent(new ui.dom.window.Event('change', { bubbles: true }));
+      await waitFor(() => !ui.button('Classify images').disabled);
+      ui.button('Classify images').click();
+    } else {
+      ui.button('Use sample text').click();
+      await waitFor(() => ui.document.querySelector('#prediction-text').value.includes('pellets'));
+      ui.button('Classify text').click();
+    }
+    await waitFor(() => ui.document.querySelector('.prediction-result'));
+    assert.match(ui.document.querySelector('.tutorial-guide h2').textContent, /trained and tried/);
+    ui.button('Finish tutorial').click();
+    await waitFor(() => !ui.document.querySelector('.tutorial-guide'));
+    assert.ok(ui.document.querySelector('.results-toolbar'));
+    assert.equal(ui.dom.window.localStorage.getItem('sortfish.studioTutorial.dismissed'), 'true');
+  } finally { ui.dom.window.close(); }
+});
+
+test('tutorial example responses cannot overwrite a new classifier after exit', async () => {
+  let release;
+  const ui = setup(async url => {
+    if (url === '/api/workspace') return { runs: [], models: [] };
+    if (url === '/api/examples/fish-images') return new Promise(resolve => { release = resolve; });
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector('.tutorial-welcome'));
+    ui.button('Start image tutorial').click();
+    await waitFor(() => release);
+    ui.button('New classifier').click();
+    release({ ...dataset, input_type: 'image', name: 'Late tutorial' });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(ui.document.querySelector('.tutorial-guide'), null);
+    assert.equal(ui.document.querySelector('#project-name').value, '');
+    assert.ok(!ui.document.querySelector('.ready-note'));
   } finally { ui.dom.window.close(); }
 });

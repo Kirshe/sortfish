@@ -4,7 +4,7 @@ Training uses grouped holdouts and training-only cross-validation. Related examp
 
 Predictions always choose a training label. Include representative “other” examples if your task needs that category. Scores are not calibrated confidence estimates. Inputs beyond the recorded token limit fail without truncation.
 
-The featured [fish examples](fish-examples.md) have tiny holdouts: four images (four correct) and six synthetic messages (five correct). These demonstrate the workflow, not expected performance on unseen aquarium data.
+The [Studio tutorial](fish-examples.md) uses tiny holdouts: four images and six synthetic messages with its default seed. These demonstrate how to evaluate a classifier, not expected performance on unseen data.
 
 The older credit/debit example is a demonstration trained on 99 synthetic messages, not evidence of production performance. Its external evaluation scored 88.12% accuracy and 0.8113 macro-F1 on 7,619 FinEE messages, with 57.06% credit recall. The source contains duplicates and annotation issues. See [the evaluation analysis](../artifacts/finee/analysis.md). Validate with representative customer data before choosing an operating threshold or automation policy.
 

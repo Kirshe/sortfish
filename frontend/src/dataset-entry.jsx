@@ -7,14 +7,13 @@ const DEFAULT_EXAMPLES = [
   { id: "credit-debit", name: "Banking SMS", input_type: "text", samples: 99, label_count: 2 },
 ];
 
-export function ExampleChooser({ inputType, examples = DEFAULT_EXAMPLES, models, sampleLimit, busy, onLoad, onOpen }) {
+export function ExampleChooser({ inputType, examples = DEFAULT_EXAMPLES, sampleLimit, busy, onLoad }) {
+  const choices = examples.filter(item => item.input_type === inputType && !item.id.startsWith("fish-"));
+  if (!choices.length) return null;
   return <div className="included-examples">
     <div className="or-divider"><span>or start with an example</span></div>
-    {models.filter(item => item.input_type === inputType).map(item => <button type="button" className="ready-example" key={item.id} disabled={busy} onClick={() => onOpen(item)}>
-      <span className="section-tag">READY TO TRY</span><strong>{item.name}</strong><span>{item.description}</span><b>Open example classifier ↗</b>
-    </button>)}
-    <div className="example-grid">{examples.filter(item => item.input_type === inputType).map(item => <button type="button" className="example-card" key={item.id} disabled={busy || item.samples > sampleLimit}
-      title={item.samples > sampleLimit ? `This example has ${item.samples} samples. Your plan allows ${sampleLimit} samples per dataset; try the fish example instead.` : undefined} onClick={() => onLoad(item.id)}>
+    <div className="example-grid">{choices.map(item => <button type="button" className="example-card" key={item.id} disabled={busy || item.samples > sampleLimit}
+      title={item.samples > sampleLimit ? `This example has ${item.samples} samples. Your plan allows ${sampleLimit} samples per dataset; choose a smaller example instead.` : undefined} onClick={() => onLoad(item.id)}>
       <strong>{item.id === "support-tickets" ? "Support tickets" : item.id === "credit-debit" ? "Banking SMS" : item.name}</strong><small>{item.samples} {inputType === "image" ? "images" : "texts"} · {item.samples > sampleLimit ? "Requires Pro" : `${item.label_count} labels`}</small><small>Load example dataset →</small>
     </button>)}</div>
   </div>;
@@ -24,7 +23,7 @@ export function DatasetHeader({ inputType, name, setName, mode, onModeChange, bu
   return <>
     <div className="panel-heading"><div><h2>Your examples, ready to learn from.</h2><p>Create classes and add examples, or import a dataset file.</p></div><span className="section-tag">{inputType === "image" ? "IMAGES" : "TEXT"}</span></div>
     <label className="field-label" htmlFor="project-name">CLASSIFIER NAME</label>
-    <input id="project-name" className="text-input" value={name} maxLength={120} disabled={busy} onChange={event => setName(event.target.value)} placeholder={inputType === "image" ? "e.g. Fish types" : "e.g. Fish care messages"} />
+    <input id="project-name" className="text-input" value={name} maxLength={120} disabled={busy} onChange={event => setName(event.target.value)} placeholder={inputType === "image" ? "e.g. Product photo sorting" : "e.g. Support ticket routing"} />
     <div className="segmented dataset-entry-tabs" aria-label="Dataset entry method">{[["manual", "Add examples"], ["import", "Import file"]].map(([value, title]) => <button key={value} type="button" aria-pressed={mode === value} className={mode === value ? "selected" : ""} disabled={busy} onClick={() => onModeChange(value)}>{title}</button>)}</div>
   </>;
 }

@@ -138,7 +138,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse({"plans": list(PLANS.values()), "billing_available": False})
 
     async def example_photo(request):
-        # Only shipped, attributed demonstration photos are public. Workspace
+        # Only shipped, attributed tutorial photos are public. Workspace
         # datasets and their image previews keep their existing authentication.
         filename = request.path_params["filename"]
         if filename not in {"goldfish-1.jpg", "clownfish-1.jpg"}:
@@ -170,7 +170,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return response
 
     async def index(request):
-        models = [{**metadata(model_id), "example": True} for model_id, item in INCLUDED_MODELS.items()
+        models = [{**metadata(model_id), "example": True} for model_id, item in LEGACY_MODELS.items()
                   if (item["folder"] / "model.json").is_file()]
         return JSONResponse({"runs": workspace.runs(), "models": models,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),

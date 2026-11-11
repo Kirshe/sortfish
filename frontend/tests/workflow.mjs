@@ -22,10 +22,9 @@ try {
   await page.goto(baseURL);
   await page.getByRole("heading", { name: /Your decisions/, level: 1 }).waitFor();
   assert.match(await page.title(), /sortfish/);
-  await page.locator('.home-example-photo img').waitFor();
-  await page.waitForFunction(() => { const image = document.querySelector('.home-example-photo img'); return image?.complete && image.naturalWidth > 0; });
-  await page.getByRole("button", { name: "Try clownfish example", exact: true }).click();
-  assert.match(await page.locator(".home-example-result strong").textContent(), /Clownfish/);
+  await page.getByRole("button", { name: "Try shipping example", exact: true }).click();
+  assert.match(await page.locator(".home-example-result strong").textContent(), /Shipping/);
+  assert.equal(await page.locator('.home-example-photo').count(), 0);
   assert.equal(await page.locator(".home-price-card").count(), 3);
   await page.screenshot({ path: "test-results/homepage-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -34,34 +33,52 @@ try {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("link", { name: "Build your first classifier" }).click();
   await page.waitForURL("**/studio");
-  // Included classifiers are usable immediately, without creating a training run.
-  await page.locator('.ready-example').filter({ hasText: 'Fish care messages' }).click();
-  await page.locator('#prediction-text').fill('Which pellets should I feed my fish?');
-  await page.getByRole('button', { name: 'Classify text', exact: true }).click();
-  await page.locator('.prediction-result').waitFor({ timeout: 90000 });
-  assert.equal(await page.locator('.prediction-label strong').textContent(), 'feeding');
-  assert.equal(await page.locator('.developer-panel input[readonly]').inputValue(), 'fish-text');
-  await page.getByRole('button', { name: 'New classifier', exact: true }).click();
-  await page.getByRole('button', { name: 'Image classification', exact: true }).click();
-  await page.locator('.ready-example').filter({ hasText: 'Fish types' }).click();
-  await page.locator('.playground-panel input[type=file]').setInputFiles(resolve('../examples/fish-images/images/clownfish-4.jpg'));
-  await page.getByRole('button', { name: 'Classify images', exact: true }).click();
-  await page.locator('.prediction-result').waitFor({ timeout: 90000 });
-  assert.equal(await page.locator('.prediction-label strong').textContent(), 'clownfish');
-  assert.equal(await page.locator('.developer-panel input[readonly]').inputValue(), 'fish-images');
+  // The tutorial creates a dataset and trains a new classifier through the normal flow.
+  const startingRuns = (await (await page.request.get(`${baseURL}/api/workspace`)).json()).runs.length;
+  await page.locator('.tutorial-welcome').waitFor();
+  await page.screenshot({ path: 'test-results/tutorial-welcome-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: 'test-results/fish-example-mobile.png', fullPage: true });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Fish example overflows on mobile');
+  await page.screenshot({ path: 'test-results/tutorial-welcome-mobile.png', fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Tutorial welcome overflows on mobile');
   await page.setViewportSize({ width: 1440, height: 1050 });
-  await page.getByRole('button', { name: 'Your classifiers', exact: false }).click();
+  for (const type of ['image', 'text']) {
+    if (type === 'text') await page.getByRole('button', { name: 'Training tutorial', exact: true }).click();
+    await page.getByRole('button', { name: type === 'image' ? 'Start image tutorial' : 'Start text tutorial' }).click();
+    await page.getByRole('heading', { name: 'Review and validate your examples.', exact: true }).waitFor();
+    const beforeTraining = (await (await page.request.get(`${baseURL}/api/workspace`)).json()).runs;
+    assert.equal(beforeTraining.length, startingRuns + (type === 'text' ? 1 : 0));
+    if (type === 'image') assert.equal(await page.locator('.image-example img[src^="/api/"]').count(), 16);
+    await page.getByRole('button', { name: 'Validate example dataset', exact: true }).click();
+    await page.getByText('Validated and ready to train').waitFor();
+    await page.getByRole('button', { name: 'Continue tutorial', exact: false }).click();
+    await page.getByRole('button', { name: 'Train classifier', exact: true }).click();
+    await page.getByRole('heading', { name: 'Check how well it learned.', exact: true }).waitFor({ timeout: 120000 });
+    const trainedId = await page.locator('.developer-panel input[readonly]').inputValue();
+    assert.ok(!['fish-images', 'fish-text', 'example-classifier'].includes(trainedId));
+    await page.getByRole('button', { name: 'Try your classifier', exact: false }).click();
+    if (type === 'image') {
+      await page.getByRole('button', { name: 'Use clownfish sample', exact: true }).click();
+      await page.getByText('Selected: clownfish-sample.jpg', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Classify images', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Use sample text', exact: true }).click();
+      await page.getByRole('button', { name: 'Classify text', exact: true }).click();
+    }
+    await page.locator('.prediction-result').waitFor({ timeout: 90000 });
+    assert.equal(await page.locator('.prediction-label strong').textContent(), type === 'image' ? 'clownfish' : 'feeding');
+    await page.getByRole('heading', { name: 'You trained and tried your first classifier.', exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `test-results/tutorial-${type}-mobile.png`, fullPage: true });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Tutorial results overflow on mobile');
+    await page.setViewportSize({ width: 1440, height: 1050 });
+    await page.getByRole('button', { name: 'Build with your own data', exact: true }).click();
+    assert.equal(await page.locator('.tutorial-guide').count(), 0);
+    assert.equal(await page.locator('#project-name').inputValue(), '');
+    assert.equal(await page.locator('.tutorial-welcome').count(), 0);
+  }
+  await page.getByRole('button', { name: /Your classifiers/ }).click();
   assert.equal(await page.locator('.model-card').filter({ hasText: 'Fish types' }).count(), 1);
-  await page.locator('.model-card').filter({ hasText: 'Fish care messages' }).click();
-  await page.locator('#prediction-text').waitFor();
-  await page.getByRole('button', { name: 'New classifier', exact: true }).click();
-  await page.getByRole('button', { name: 'Image classification', exact: true }).click();
-  await page.locator('.example-card').filter({ hasText: 'Fish types' }).click();
-  await page.getByText('Validated and ready to train').waitFor();
-  assert.equal(await page.locator('.image-example img[src^="/api/"]').count(), 16);
+  assert.equal(await page.locator('.model-card').filter({ hasText: 'Fish care messages' }).count(), 1);
   await page.getByRole('button', { name: 'New classifier', exact: true }).click();
 
   await page.getByRole("button", { name: "Import file", exact: true }).click();
@@ -236,7 +253,7 @@ print(base64.b64encode(output.getvalue()).decode())`;
 
   assert.deepEqual(errors, [], "Browser reported JavaScript errors");
   console.log(
-    "Passed: manual text and images, CSV and ZIP imports, validation retries, draft retention, training, prediction, exports, and mobile layout.",
+    "Passed: optional image/text training tutorials, manual text and images, CSV and ZIP imports, validation retries, draft retention, training, prediction, exports, and mobile layout.",
   );
 } finally {
   await browser.close();
