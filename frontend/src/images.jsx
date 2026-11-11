@@ -1,0 +1,106 @@
+import React, { useEffect, useRef, useState } from "react";
+
+export function FileThumbnail({ file }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!URL.createObjectURL) return;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url ? <img className="image-thumbnail" src={url} alt={file.name} /> : <span>{file.name}</span>;
+}
+
+export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onInvalidate }) {
+  const [classes, setClasses] = useState([{ id: 0, name: "Class 1" }, { id: 1, name: "Class 2" }]);
+  const [examples, setExamples] = useState([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const identity = useRef(2);
+  function addFiles(files, labelId) {
+    const additions = Array.from(files);
+    setError("");
+    if (examples.length + additions.length > sampleLimit) {
+      setError(`Your plan allows up to ${sampleLimit} images per dataset.`); return;
+    }
+    if (additions.some(file => file.size > 5 * 1024 * 1024)) {
+      setError("Each image must be 5 MiB or smaller."); return;
+    }
+    onInvalidate();
+    setExamples(current => [...current, ...additions.map(file => ({ id: identity.current++, file, labelId, group: "" }))]);
+  }
+  function rename(id, value) {
+    onInvalidate();
+    setClasses(current => current.map(label => label.id === id ? { ...label, name: value } : label));
+  }
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const labels = classes.map(label => label.name.trim());
+      if (labels.some(label => !label) || new Set(labels).size !== labels.length) throw new Error("Give each label a different, nonempty name.");
+      await onSave(examples.map(item => item.file), examples.map(item => ({
+        label: classes.find(label => label.id === item.labelId).name.trim(), group_id: item.group,
+      })));
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel image-dataset-panel" aria-label="Image dataset">
+    <div className="panel-heading"><div><h2>Teach it with labeled images.</h2><p>Create labels and add images to each one. Start with at least five varied images per label.</p></div><span className="section-tag">IMAGES</span></div>
+    <label className="field-label" htmlFor="project-name">CLASSIFIER NAME</label>
+    <input id="project-name" className="text-input" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Product photo sorting" maxLength={120} />
+    <fieldset disabled={busy} className="image-labels">
+      <legend>Your labels</legend>
+      {classes.map(label => <div className="image-label-card" key={label.id}>
+        <label className="field-label">Label name<input className="text-input" aria-label={`Label ${label.id + 1} name`} value={label.name} onChange={event => rename(label.id, event.target.value)} maxLength={200} /></label>
+        <label className="field-label">Add images for {label.name || "this label"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { addFiles(event.target.files, label.id); event.target.value = ""; }} /></label>
+        <small>{examples.filter(item => item.labelId === label.id).length} images</small>
+        {classes.length > 2 && <button className="text-link" type="button" onClick={() => {
+          onInvalidate(); setExamples(current => current.filter(item => item.labelId !== label.id)); setClasses(current => current.filter(item => item.id !== label.id));
+        }}>Remove label</button>}
+      </div>)}
+      <button type="button" className="button secondary small" onClick={() => { onInvalidate(); setClasses(current => [...current, { id: identity.current++, name: `Class ${current.length + 1}` }]); }}>Add label</button>
+    </fieldset>
+    <p className="muted fine-print">JPEG, PNG, static WebP · 5 MiB per image · 16 megapixels · 50 MiB per upload · up to {sampleLimit} images. Related photos of the same subject should share a group.</p>
+    <div className="image-grid">{examples.map(item => <div className="image-example" key={item.id}>
+      <FileThumbnail file={item.file} />
+      <small className="image-filename">{item.file.name}</small>
+      <label className="field-label">Label<select value={item.labelId} disabled={busy} onChange={event => { onInvalidate(); setExamples(current => current.map(example => example.id === item.id ? { ...example, labelId: Number(event.target.value) } : example)); }}>{classes.map(label => <option key={label.id} value={label.id}>{label.name}</option>)}</select></label>
+      <label className="field-label">Related-image group (optional)<input className="text-input" maxLength={200} value={item.group} disabled={busy} onChange={event => { onInvalidate(); setExamples(current => current.map(example => example.id === item.id ? { ...example, group: event.target.value } : example)); }} /></label>
+      <button className="text-link" type="button" disabled={busy} onClick={() => { onInvalidate(); setExamples(current => current.filter(example => example.id !== item.id)); }}>Remove image</button>
+    </div>)}</div>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <button className="button primary" disabled={busy || examples.length === 0 || !name.trim()} onClick={save}>{busy ? "Checking images…" : "Validate image dataset"}</button>
+    {dataset?.input_type === "image" && <><h3>What your classifier sees</h3><p className="muted fine-print">Images are oriented, resized, and center-cropped. These previews show the exact crop used for training and prediction.</p><div className="image-grid">{dataset.preview.map(image => <figure className="image-example" key={image.id}><img className="image-thumbnail" src={image.url} alt={`${image.label}: ${image.id}`} loading="lazy" /><figcaption>{image.label}</figcaption></figure>)}</div></>}
+  </section>;
+}
+
+export function ImagePlayground({ modelId, send }) {
+  const [files, setFiles] = useState([]);
+  const [results, setResults] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const generation = useRef(0);
+  useEffect(() => () => { generation.current += 1; }, []);
+  async function predict(event) {
+    event.preventDefault(); const current = generation.current;
+    setBusy(true); setError(""); setResults(null);
+    try {
+      if (!files.length || files.length > 10) throw new Error("Choose between 1 and 10 images.");
+      const form = new FormData(); files.forEach(file => form.append("images", file));
+      const response = await send(`/models/${modelId}/predict`, form);
+      if (current === generation.current) setResults(response.predictions);
+    } catch (e) { if (current === generation.current) setError(e.message); }
+    finally { if (current === generation.current) setBusy(false); }
+  }
+  return <section className="panel playground-panel" aria-label="Image playground">
+    <div className="panel-heading"><div><span className="eyebrow accent">TRY SOMETHING NEW</span><h2>Classify new images.</h2></div></div>
+    <form onSubmit={predict}><label className="field-label">Images to classify<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={event => { generation.current += 1; setFiles(Array.from(event.target.files)); setResults(null); setError(""); }} /></label>
+      <p className="muted fine-print">Choose 1–10 images, up to 5 MiB and 16 megapixels each. Images are resized and center-cropped, just like your training previews.</p>
+      <button className="button primary full-width" disabled={busy || !files.length}>{busy ? "Classifying…" : "Classify images"}</button></form>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <div aria-live="polite">{results?.map(result => <div className="prediction-result" key={result.image_index}>
+      <FileThumbnail file={files[result.image_index]} /><p>{files[result.image_index]?.name}</p><div className="prediction-label"><span>PREDICTED LABEL</span><strong>{result.label}</strong></div>
+      {Object.entries(result.probabilities).sort((a, b) => b[1] - a[1]).map(([label, score]) => <div className="score-row" key={label}><div><span>{label}</span><strong>{(score * 100).toFixed(1)}%</strong></div><div className="bar-track"><i style={{ width: `${score * 100}%` }} /></div></div>)}
+    </div>)}</div><p className="muted fine-print">Scores are model probabilities, not calibrated confidence estimates. Predictions always choose one of your trained labels.</p>
+  </section>;
+}

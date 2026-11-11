@@ -1,12 +1,13 @@
 # Documentation
 
-sorteazy turns labeled text examples into custom decision models for routing, screening, and scoring. Use typed decisions through the API or export a classifier to run independently.
+sorteazy turns labeled text or image examples into custom classifiers. Use predictions through the API, typed decisions for text, or export a classifier to run independently.
 
 ## Guides
 
 | Guide | Contents |
 | --- | --- |
 | [Getting started](getting-started.md) | Local setup, dataset requirements, and the training workflow. |
+| [Image classification](image-classification.md) | Labeled images, processed previews, evaluation, prediction API, and portable downloads. |
 | [API reference](api-reference.md) | Classifier API keys, typed decisions, batch predictions, responses, limits, and errors. |
 | [Exports](exports.md) | Complete Python and ONNX bundles and reusable prediction examples. |
 | [Plans and pricing](pricing.md) | Dataset limits, paid-plan previews, and server configuration. |
@@ -14,6 +15,7 @@ sorteazy turns labeled text examples into custom decision models for routing, sc
 | [Development](development.md) | Source layout, frontend development, generated files, and verification. |
 | [Architecture](web-ui.md) | Worker lifecycle, persistence, export preparation, and private workspace routes. |
 | [Evaluation](evaluation.md) | Grouped holdouts, interpretation of scores, and example performance. |
+| [Image classification implementation plan](image-classification-plan.md) | Design and implementation milestones for the image workflow. |
 
 The running service provides a browser API reference at `/api-reference` and its OpenAPI specification at `/v1/openapi.json`.
 

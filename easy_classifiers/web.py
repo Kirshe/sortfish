@@ -1,6 +1,7 @@
 """Classifier workspace and authenticated hosted prediction service."""
 
 import hmac
+import io
 import json
 import logging
 import math
@@ -30,6 +31,9 @@ from .decisions import decision_answers, prepare_decision
 from .exports import build_bundle
 from .reference import openapi_document
 from .plans import DatasetLimitError, PLANS
+from .image_processing import (MAX_IMAGE_BYTES, MAX_REQUEST_BYTES, MAX_IMAGE_PIXELS,
+                               MAX_IMAGE_BATCH, processed_image)
+from .image_uploads import read_image_upload
 from .workspace import EXAMPLES, ROOT, Workspace
 
 
@@ -99,7 +103,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         if model_id == "example-classifier":
             return ROOT / "artifacts/credit-debit/modernbert"
         run = workspace.run(model_id)
-        if run["settings"].get("features") != "modernbert":
+        if run["settings"].get("features") not in {"modernbert", "dinov2"}:
             raise HTTPException(410, "This older classifier has been retired. Train a new classifier.")
         if run["status"] != "succeeded":
             raise HTTPException(409, "This classifier has not finished training")
@@ -110,11 +114,17 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         artifact = json.loads((folder / "model.json").read_text())
         release_date = (datetime.fromtimestamp((folder / "model.json").stat().st_mtime, timezone.utc).date().isoformat()
                         if model_id == "example-classifier" else workspace.run(model_id)["created_at"][:10])
-        return {"id": model_id, "name": "Credit & debit SMS" if model_id == "example-classifier" else workspace.run(model_id)["name"],
-                "description": "Custom text decision model trained on labeled examples.", "release_date": release_date,
-                "decision_endpoint": "/v1/systemone",
-                "labels": artifact["labels"], "status": "ready", "max_batch_size": 100,
-                "max_tokens": artifact["features"]["max_tokens"], "endpoint": f"/v1/models/{model_id}/predict"}
+        image_input = artifact.get("input_type", "text") == "image"
+        result = {"id": model_id, "name": "Credit & debit SMS" if model_id == "example-classifier" else workspace.run(model_id)["name"],
+                  "description": f"Custom {'image' if image_input else 'text'} classifier trained on labeled examples.", "release_date": release_date,
+                  "input_type": "image" if image_input else "text", "labels": artifact["labels"], "status": "ready",
+                  "max_batch_size": MAX_IMAGE_BATCH if image_input else 100, "endpoint": f"/v1/models/{model_id}/predict"}
+        if image_input:
+            result.update(max_image_bytes=MAX_IMAGE_BYTES, max_request_bytes=MAX_REQUEST_BYTES,
+                          max_image_pixels=MAX_IMAGE_PIXELS, image_formats=["jpeg", "png", "webp"])
+        else:
+            result.update(max_tokens=artifact["features"]["max_tokens"], decision_endpoint="/v1/systemone")
+        return result
 
     async def health(request):
         return JSONResponse({"status": "ok", "worker": worker is not None and worker.poll() is None})
@@ -152,6 +162,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             models.append({**metadata("example-classifier"), "example": True})
         return JSONResponse({"runs": workspace.runs(), "models": models,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
+                             "image_encoder_cached": (cache_dir / "huggingface/models--facebook--dinov2-small/snapshots").is_dir(),
                              "hosted": bool(admin_token), "rate_limit": rate_limit,
                              "plan": workspace.plan,
                              "examples": [{"id": key, "name": value[0]} for key, value in EXAMPLES.items()]})
@@ -161,6 +172,30 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         if any(not isinstance(data.get(key), str) for key in ["name", "filename", "csv"]):
             raise ValueError("Provide a classifier name, filename, and CSV text")
         return JSONResponse(workspace.upload(data["name"][:120], data["filename"], data["csv"]), status_code=201)
+
+    async def upload_images(request):
+        images, fields = await read_image_upload(request, workspace.plan["sample_limit"])
+        workspace.check_sample_limit(len(images))
+        try:
+            manifest = json.loads(fields.get("manifest", "null"))
+        except json.JSONDecodeError as exc:
+            raise ValueError("The image manifest must be valid JSON") from exc
+        result = await run_in_threadpool(workspace.upload_images, fields.get("name", ""), images, manifest)
+        return JSONResponse(result, status_code=201)
+
+    async def image_preview(request):
+        params = request.path_params
+        run = "model_id" in params
+        if run:
+            model_folder(params["model_id"])
+        location = workspace.image_path(params["model_id"] if run else params["dataset_id"], params["image_id"], run=run)
+
+        def render():
+            output = io.BytesIO()
+            processed_image(location).save(output, format="PNG")
+            return output.getvalue()
+
+        return Response(await run_in_threadpool(render), media_type="image/png")
 
     async def example(request):
         example_id = request.path_params["example_id"]
@@ -175,7 +210,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse(workspace.dataset(request.path_params["dataset_id"]))
 
     async def validate(request):
-        return JSONResponse(workspace.validate(request.path_params["dataset_id"], await body(request)))
+        data = await body(request)
+        return JSONResponse(await run_in_threadpool(workspace.validate, request.path_params["dataset_id"], data))
 
     async def create_run(request):
         data = await body(request)
@@ -183,7 +219,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             raise ValueError("Choose a dataset before training")
         if start_worker and (worker is None or worker.poll() is not None):
             raise HTTPException(503, "The training worker stopped. Restart the server to train.")
-        return JSONResponse(workspace.create_run(data["dataset_id"], data), status_code=202)
+        return JSONResponse(await run_in_threadpool(workspace.create_run, data["dataset_id"], data), status_code=202)
 
     async def get_run(request):
         return JSONResponse(workspace.run(request.path_params["run_id"]))
@@ -223,11 +259,19 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         public = request.url.path.startswith("/v1/")
         if public:
             authenticate_key(request, model_id)
-        data = await body(request)
-        texts = data.get("texts")
-        if (not isinstance(texts, list) or not 1 <= len(texts) <= 100
-                or any(not isinstance(text, str) or not text.strip() for text in texts)):
-            raise ValueError("Provide between 1 and 100 nonempty texts")
+        image_input = metadata(model_id)["input_type"] == "image"
+        if image_input:
+            texts, fields = await read_image_upload(request, MAX_IMAGE_BATCH)
+            if len(texts) > MAX_IMAGE_BATCH or fields:
+                raise ValueError("Provide between 1 and 10 images using only the images field")
+        else:
+            if request.headers.get("content-type", "").startswith("multipart/"):
+                raise HTTPException(415, "This classifier accepts JSON texts, not image uploads")
+            data = await body(request)
+            texts = data.get("texts")
+            if (not isinstance(texts, list) or not 1 <= len(texts) <= 100
+                    or any(not isinstance(text, str) or not text.strip() for text in texts)):
+                raise ValueError("Provide between 1 and 100 nonempty texts")
         try:
             results = await run_in_threadpool(infer, model_id, texts)
         except (OSError, RuntimeError) as exc:
@@ -250,6 +294,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         if not isinstance(model, str) or not model.strip():
             raise ValueError("Provide a model ID or name returned by GET /v1/models")
         details = metadata(scoped)
+        if details["input_type"] == "image":
+            raise ValueError("For an image classifier, use its multipart prediction endpoint")
         if model not in {scoped, details["name"]}:
             raise HTTPException(403, "This API key does not have access to this classifier")
         text, mappings = prepare_decision(data, details["labels"])
@@ -344,6 +390,9 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         Route("/api/health", health), Route("/api/plans", plans),
         Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
         Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),
+        Route("/api/datasets/images", upload_images, methods=["POST"]),
+        Route("/api/datasets/{dataset_id}/images/{image_id}", image_preview),
+        Route("/api/models/{model_id}/images/{image_id}", image_preview),
         Route("/api/examples/{example_id}", example, methods=["POST"]),
         Route("/api/datasets/{dataset_id}", dataset), Route("/api/datasets/{dataset_id}/validate", validate, methods=["POST"]),
         Route("/api/runs", create_run, methods=["POST"]), Route("/api/runs/{run_id}", get_run),

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import secrets
+import shutil
 import sqlite3
 import time
 import uuid
@@ -14,6 +15,8 @@ from pathlib import Path
 
 from .data import describe, load_examples, split_groups
 from .plans import DatasetLimitError, get_plan
+from .image_data import load_image_examples
+from .image_processing import image_digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +66,9 @@ class Workspace:
                     name TEXT PRIMARY KEY, value TEXT NOT NULL
                 );
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(datasets)")}
+            if "input_type" not in columns:
+                db.execute("ALTER TABLE datasets ADD COLUMN input_type TEXT NOT NULL DEFAULT 'text'")
 
     @contextmanager
     def connect(self):
@@ -90,6 +96,11 @@ class Workspace:
         result = dict(row)
         result["columns"] = json.loads(result.pop("columns_json"))
         result["summary"] = json.loads(result.pop("summary_json") or "null")
+        if result["input_type"] == "image":
+            manifest = json.loads((self.directory / "datasets" / dataset_id / "data.json").read_text())
+            result["preview"] = [{"id": row["id"], "label": row["label"], "group_id": row["group_id"],
+                                  "url": f"/api/datasets/{dataset_id}/images/{row['id']}"} for row in manifest]
+            return result
         path = self.directory / "datasets" / dataset_id / "raw.csv"
         with path.open(encoding="utf-8", newline="") as handle:
             result["preview"] = list(csv.DictReader(handle))[:8]
@@ -115,7 +126,7 @@ class Workspace:
         folder.mkdir(parents=True)
         (folder / "raw.csv").write_text(content.lstrip("\ufeff"), encoding="utf-8")
         with self.connect() as db:
-            db.execute("INSERT INTO datasets VALUES (?,?,?,?,?,NULL)",
+            db.execute("INSERT INTO datasets (id,name,filename,created_at,columns_json,summary_json) VALUES (?,?,?,?,?,NULL)",
                        (dataset_id, name.strip() or Path(filename).stem, Path(filename).name, now(), json.dumps(columns)))
         return self.dataset(dataset_id)
 
@@ -123,8 +134,76 @@ class Workspace:
         if samples > self.plan["sample_limit"]:
             raise DatasetLimitError(self.plan, samples)
 
+    def upload_images(self, name, images, manifest):
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Give this image classifier a name")
+        if not images or not isinstance(manifest, list) or len(manifest) != len(images):
+            raise ValueError("Provide a label entry for each uploaded image")
+        self.check_sample_limit(len(images))
+        dataset_id = uuid.uuid4().hex
+        folder = self.directory / "datasets" / dataset_id
+        folder.mkdir(parents=True)
+        try:
+            (folder / "images").mkdir()
+            rows, duplicates = [], {}
+            for index, (content, entry) in enumerate(zip(images, manifest)):
+                if not isinstance(entry, dict) or not isinstance(entry.get("label"), str) or not entry["label"].strip():
+                    raise ValueError(f"Choose a label for image {index + 1}")
+                label = entry["label"].strip()
+                group = entry.get("group_id", "")
+                if len(label) > 200 or not isinstance(group, str) or len(group) > 200:
+                    raise ValueError("Labels and related-image groups must be 200 characters or fewer")
+                digest = image_digest(content)
+                supplied = group.strip()
+                if digest in duplicates:
+                    previous_label, previous_group, previous_supplied = duplicates[digest]
+                    if previous_label != label:
+                        raise ValueError("Duplicate images have conflicting labels")
+                    if supplied != previous_supplied:
+                        raise ValueError("Duplicate images must share the same related-image group")
+                    group = previous_group
+                else:
+                    group = f"user:{supplied}" if supplied else f"content:{digest}"
+                    duplicates[digest] = (label, group, supplied)
+                example_id = f"image-{index + 1}"
+                relative = f"images/{example_id}"
+                (folder / relative).write_bytes(content)
+                rows.append({"id": example_id, "image": relative, "label": label,
+                             "group_id": group, "image_sha256": digest})
+            (folder / "data.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+            validated = load_image_examples(folder / "data.json")
+            train, test = split_groups(validated)
+            summary = {**describe(validated), "labels": sorted({row["label"] for row in validated}),
+                       "train_messages": len(train), "test_messages": len(test), "mapping": {}}
+            with self.connect() as db:
+                db.execute("INSERT INTO datasets (id,name,filename,created_at,columns_json,summary_json,input_type) VALUES (?,?,?,?,?,?,?)",
+                           (dataset_id, name.strip()[:120], f"{len(rows)} images", now(), "[]", json.dumps(summary), "image"))
+        except Exception:
+            shutil.rmtree(folder)
+            raise
+        return self.dataset(dataset_id)
+
+    def image_path(self, owner_id, image_id, run=False):
+        folder = self.run_folder(owner_id) if run else self.dataset_folder(owner_id)
+        path = folder / "data.json"
+        if not path.is_file():
+            raise KeyError("Image not found")
+        rows = json.loads(path.read_text())
+        row = next((item for item in rows if item["id"] == image_id), None)
+        if row is None:
+            raise KeyError("Image not found")
+        location = (folder / row["image"]).resolve()
+        if not location.is_relative_to(folder.resolve()):
+            raise KeyError("Image not found")
+        return location
+
     def validate(self, dataset_id, mapping):
         dataset = self.dataset(dataset_id)
+        if dataset["input_type"] == "image":
+            rows = load_image_examples(self.dataset_folder(dataset_id) / "data.json")
+            self.check_sample_limit(len(rows))
+            split_groups(rows)
+            return dataset
         selected = {key: mapping.get(key) or None for key in ["text", "label", "group_id", "id"]}
         if any(value is not None and not isinstance(value, str) for value in selected.values()):
             raise ValueError("Column mappings must be column names")
@@ -166,20 +245,27 @@ class Workspace:
             raise ValueError("Give this classifier a name")
         if dataset["summary"] is None:
             raise ValueError("Validate the dataset before starting training")
-        self.check_sample_limit(len(load_examples(self.dataset_folder(dataset_id) / "data.csv")))
-        if settings.get("features", "modernbert") != "modernbert":
+        image_input = dataset["input_type"] == "image"
+        dataset_folder = self.dataset_folder(dataset_id)
+        self.check_sample_limit(len(load_image_examples(dataset_folder / "data.json") if image_input else load_examples(dataset_folder / "data.csv")))
+        if "features" in settings and (image_input or settings["features"] != "modernbert"):
             raise ValueError("Training method is selected automatically; remove the features setting")
         if not isinstance(settings.get("offline", False), bool):
             raise ValueError("Offline mode must be true or false")
         seed = settings.get("seed", 42)
         if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
             raise ValueError("Seed must be an integer between 0 and 4294967295")
-        settings = {"features": "modernbert", "offline": settings.get("offline", False), "seed": seed}
+        settings = {"features": "dinov2" if image_input else "modernbert", "input_type": dataset["input_type"],
+                    "offline": settings.get("offline", False), "seed": seed}
         run_id = uuid.uuid4().hex
         folder = self.directory / "runs" / run_id
         folder.mkdir(parents=True)
-        content = (self.dataset_folder(dataset_id) / "data.csv").read_bytes()
-        (folder / "data.csv").write_bytes(content)
+        if image_input:
+            shutil.copytree(dataset_folder / "images", folder / "images")
+            shutil.copyfile(dataset_folder / "data.json", folder / "data.json")
+        else:
+            content = (dataset_folder / "data.csv").read_bytes()
+            (folder / "data.csv").write_bytes(content)
         timestamp = now()
         with self.connect() as db:
             db.execute("INSERT INTO runs VALUES (?,?,?,'queued','queued',0,?,?,?,NULL,NULL)",

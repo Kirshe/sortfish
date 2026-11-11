@@ -12,11 +12,11 @@ The product includes classifier training, evaluation, a hosted prediction API wi
 
 ## How the Free limit works
 
-A sample is one CSV record containing text and a label. The header and empty lines do not count. A quoted field can contain line breaks without becoming multiple samples.
+A sample is one labeled image or one CSV record containing text and a label. Each dataset contains one input type. Image datasets have additional per-file and request limits; see [image classification](image-classification.md). The header and empty lines do not count. A quoted field can contain line breaks without becoming multiple samples.
 
 Free accepts datasets containing up to 20 samples. A 21-sample dataset is rejected with an explanation and a link to pricing. The service does not truncate an oversized upload, and rejected uploads are not saved. The limit is per dataset, rather than a combined workspace total.
 
-The server enforces the limit when uploading, validating columns, and starting training from an existing dataset. Changing a plan field in a browser request cannot increase the limit. Saved datasets that exceed the current plan remain readable, but cannot be revalidated or used to start another training run until the operator configures a sufficient plan or the user uploads a smaller dataset.
+The server enforces the limit when uploading, validating datasets, and starting training from an existing dataset. Changing a plan field in a browser request cannot increase the limit. Saved datasets that exceed the current plan remain readable, but cannot be revalidated or used to start another training run until the operator configures a sufficient plan or the user uploads a smaller dataset.
 
 The support-ticket example has 18 samples and fits Free. The banking example has 99 and requires a higher plan. Minimum examples per label and independent grouping requirements still apply; see [getting started](getting-started.md) and [evaluation](evaluation.md).
 

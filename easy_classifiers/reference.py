@@ -6,10 +6,10 @@ def openapi_document(rate_limit=60):
     responses = {str(code): error for code in [401, 403, 404, 409, 410, 413, 415, 422, 429, 503]}
     responses["429"] = {**error, "headers": {"Retry-After": {"schema": {"type": "integer"}, "description": "Seconds before retrying"}}}
     parameter = {"name": "model_id", "in": "path", "required": True, "schema": {"type": "string"}}
-    return {
-        "openapi": "3.1.0", "info": {"title": "sorteazy Decision API", "version": "1.1.0",
+    document = {
+        "openapi": "3.1.0", "info": {"title": "sorteazy Decision API", "version": "1.2.0",
             "description": f"Call custom decision models using model-scoped API keys. Limit: {rate_limit} requests per key per minute. "
-                           "Prediction batches contain 1–100 nonempty texts; request bodies are limited to 256 KB. "
+                           "Text prediction batches contain 1–100 nonempty texts; text request bodies are limited to 256 KB. "
                            "Token limits vary by classifier. Oversized inputs are rejected without truncation. "
                            "Probabilities are scores, not calibrated confidence estimates."},
         "servers": [{"url": "/"}], "security": [{"ApiKey": []}],
@@ -49,6 +49,46 @@ def openapi_document(rate_limit=60):
                     "error": {"type": "object", "required": ["code", "message"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}}}}},
             }},
     }
+
+
+    from .image_processing import MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_IMAGE_BATCH, MAX_REQUEST_BYTES
+
+    document["info"]["description"] += (
+        " Image classifiers accept 1–10 multipart image files, up to 5 MiB and 16 megapixels each, "
+        "with a 50 MiB total request limit. JPEG, PNG, and static WebP are supported. "
+        "Images are EXIF-oriented, converted to RGB (transparency on white), resized on their shortest edge to 256, "
+        "and center-cropped to 224 by 224. The typed decision endpoint supports text classifiers only.")
+    prediction = document["paths"]["/v1/models/{model_id}/predict"]["post"]
+    prediction["summary"] = "Classify texts or images using the classifier's input type"
+    prediction["description"] = "Use JSON texts for text classifiers or repeated multipart images files for image classifiers. Results preserve input order; image_index starts at zero."
+    prediction["requestBody"]["content"]["multipart/form-data"] = {
+        "schema": {"type": "object", "required": ["images"], "additionalProperties": False,
+                   "properties": {"images": {"type": "array", "minItems": 1, "maxItems": MAX_IMAGE_BATCH,
+                                             "items": {"type": "string", "format": "binary"}}}},
+        "encoding": {"images": {"contentType": "image/jpeg, image/png, image/webp"}},
+    }
+    schemas = document["components"]["schemas"]
+    model = schemas["Model"]
+    model["required"] = [field for field in model["required"] if field not in {"max_tokens", "decision_endpoint"}] + ["input_type"]
+    model["properties"].update({
+        "input_type": {"type": "string", "enum": ["text", "image"]},
+        "max_image_bytes": {"type": "integer", "const": MAX_IMAGE_BYTES},
+        "max_image_pixels": {"type": "integer", "const": MAX_IMAGE_PIXELS},
+        "max_request_bytes": {"type": "integer", "const": MAX_REQUEST_BYTES},
+        "image_formats": {"type": "array", "items": {"type": "string", "enum": ["jpeg", "png", "webp"]}},
+    })
+    model["allOf"] = [{"if": {"properties": {"input_type": {"const": "text"}}},
+                       "then": {"required": ["max_tokens", "decision_endpoint"]},
+                       "else": {"required": ["max_image_bytes", "max_image_pixels", "max_request_bytes", "image_formats"]}}]
+    schemas["TextPrediction"] = schemas["Prediction"]
+    schemas["ImagePrediction"] = {
+        "type": "object", "required": ["image_index", "label", "probabilities"],
+        "properties": {"image_index": {"type": "integer", "minimum": 0},
+                       "label": {"type": "string"}, "probabilities": schemas["TextPrediction"]["properties"]["probabilities"]},
+    }
+    schemas["Prediction"] = {"oneOf": [{"$ref": "#/components/schemas/TextPrediction"},
+                                        {"$ref": "#/components/schemas/ImagePrediction"}]}
+    return document
 
 
 def decision_schemas():

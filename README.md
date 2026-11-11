@@ -1,6 +1,6 @@
 # sorteazy
 
-Build custom decision models for your software. Train on labeled text, review evaluation results, and get structured choices, yes/no probabilities, or ordered scores through an API. Export complete Python / ONNX bundles to run predictions independently.
+Build custom decision models for your software. Train on labeled text or images, review evaluation results, and call predictions through an API. Text classifiers also provide structured choices, yes/no probabilities, and ordered scores. Export complete Python / ONNX bundles to run predictions independently.
 
 ## Quickstart
 
@@ -19,7 +19,8 @@ Open http://127.0.0.1:8000 for the homepage and pricing. Select **Open Studio** 
 
 The [documentation directory](docs/README.md) contains the full guides:
 
-- [Getting started](docs/getting-started.md) — setup, CSV requirements, and training.
+- [Getting started](docs/getting-started.md) — setup, dataset requirements, and training.
+- [Image classification](docs/image-classification.md) — labeled images, evaluation, predictions, and downloads.
 - [API reference](docs/api-reference.md) — authentication, endpoints, limits, and errors.
 - [Exports](docs/exports.md) — standalone Python and ONNX bundles with sample code.
 - [Plans and pricing](docs/pricing.md) — dataset limits, availability, and plan configuration.

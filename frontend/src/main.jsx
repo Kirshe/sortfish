@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
 import { Home } from "./home.jsx";
+import { ImageDatasetBuilder, ImagePlayground } from "./images.jsx";
 
 const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
 const PHASES = {
@@ -81,7 +82,7 @@ function Icon({ name, size = 20, ...props }) {
 async function api(path, options = {}) {
   const response = await fetch(`/api${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...options.headers },
   });
   const data = await response
     .json()
@@ -97,12 +98,14 @@ async function api(path, options = {}) {
 }
 const post = (path, data = {}) =>
   api(path, { method: "POST", body: JSON.stringify(data) });
+const sendImages = (path, data) => api(path, { method: "POST", body: data });
 
 function App() {
   const [workspace, setWorkspace] = useState({ runs: [], models: [] });
   const [stage, setStage] = useState(window.location.pathname === "/api-reference" ? "docs" : "data");
   const [authenticated, setAuthenticated] = useState(null);
   const [dataset, setDataset] = useState(null);
+  const [inputType, setInputType] = useState("text");
   const [name, setName] = useState("");
   const [mapping, setMapping] = useState({
     text: "",
@@ -126,6 +129,8 @@ function App() {
   const [predictionError, setPredictionError] = useState("");
   const fileInput = useRef(null);
   const navigation = useRef(0);
+  const currentInputType = useRef(inputType);
+  currentInputType.current = inputType;
 
   useEffect(() => {
     document.title = stage === "docs" ? "API reference — sorteazy" : "Studio — sorteazy";
@@ -146,7 +151,7 @@ function App() {
     let active = true;
     let initialize = true;
     const refresh = () => api("/workspace").then(data => {
-      if (active) { setWorkspace(data); if (initialize) { setOffline(data.encoder_cached); initialize = false; } }
+      if (active) { setWorkspace(data); if (initialize) { setOffline(Boolean(currentInputType.current === "image" ? data.image_encoder_cached : data.encoder_cached)); initialize = false; } }
     }).catch(e => { if (active) setError(e.message); });
     refresh();
     const timer = setInterval(refresh, 5000);
@@ -174,6 +179,7 @@ function App() {
           setModel({
             id: next.id,
             name: next.name,
+            input_type: next.settings?.input_type || "text",
           });
           setStage("results");
         }
@@ -192,6 +198,8 @@ function App() {
     window.history.pushState({}, "", "/studio");
     setStage("data");
     setDataset(null);
+    setInputType("text");
+    setOffline(Boolean(workspace.encoder_cached));
     setName("");
     setRun(null);
     setModel(null);
@@ -206,6 +214,7 @@ function App() {
 
   function receiveDataset(data, preserveName = false) {
     setDataset(data);
+    setInputType(data.input_type || "text");
     if (!preserveName) setName(data.name);
     setMapping(
       data.summary?.mapping ||
@@ -216,6 +225,21 @@ function App() {
           ]),
         ),
     );
+  }
+
+  async function saveImageDataset(files, manifest) {
+    const current = navigation.current;
+    setBusy("Checking images");
+    const form = new FormData();
+    form.append("name", name);
+    form.append("manifest", JSON.stringify(manifest));
+    files.forEach(file => form.append("images", file));
+    try {
+      const data = await sendImages("/datasets/images", form);
+      if (current === navigation.current) receiveDataset(data, true);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
   }
 
   async function upload(file) {
@@ -364,6 +388,8 @@ function App() {
   const metrics = report?.[metricMode] || report?.seed_metrics;
   const labels = dataset?.summary?.labels || [];
   const plan = workspace.plan || { id: "free", name: "Free", sample_limit: 20 };
+  const imageModel = report?.input_type === "image";
+  const exampleUnit = (stage === "results" ? imageModel : inputType === "image") ? "images" : "texts";
 
   if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
   if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
@@ -469,7 +495,7 @@ function App() {
                     Your classifiers<span className="accent">.</span>
                   </h1>
                   <p>
-                    Custom decision models for routing, screening, and scoring text.
+                    Custom classifiers for your text and images.
                   </p>
                 </div>
                 <button className="button primary" onClick={reset}>
@@ -502,7 +528,7 @@ function App() {
                       {item.result?.labels?.length ||
                         item.labels?.length ||
                         "—"}{" "}
-                      labels
+                      labels · {(item.input_type || item.settings?.input_type || item.result?.input_type) === "image" ? "Images" : "Text"}
                     </p>
                     <footer>
                       {item.result
@@ -541,11 +567,11 @@ function App() {
                   <p>
                     {stage === "results"
                       ? `${model?.name} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
-                      : "Train a custom decision model on labeled text. Get structured answers your application can use."}
+                      : "Train a custom classifier on labeled text or images. Get predictions your application can use."}
                   </p>
                 </div>
                 <div className="hero-art" aria-hidden="true">
-                  <span>Your text</span>
+                  <span>{(stage === "results" ? imageModel : inputType === "image") ? "Your images" : "Your text"}</span>
                   <b>→</b>
                   <span>Your decision</span>
                 </div>
@@ -585,7 +611,14 @@ function App() {
               </div>
 
               {stage === "data" && (
+                <>
+                <div className="segmented modality-tabs" aria-label="Classifier input type">{[["text", "Text classification"], ["image", "Image classification"]].map(([value, title]) => <button key={value} className={inputType === value ? "selected" : ""} disabled={Boolean(busy)} onClick={() => {
+                  if (inputType === value) return;
+                  navigation.current += 1; setInputType(value); setDataset(null); setError("");
+                  setOffline(Boolean(value === "image" ? workspace.image_encoder_cached : workspace.encoder_cached));
+                }}>{title}</button>)}</div>
                 <div className="workspace-grid">
+                  {inputType === "image" ? <ImageDatasetBuilder name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onInvalidate={() => setDataset(null)} /> : (
                   <section className="panel dataset-panel">
                     <div className="panel-heading">
                       <div>
@@ -797,6 +830,7 @@ function App() {
                       </>
                     )}
                   </section>
+                  )}
                   <aside className="right-column">
                     <section className="panel summary-panel">
                       <div className="panel-heading">
@@ -862,6 +896,7 @@ function App() {
                           <button
                             className="button primary full-width"
                             onClick={() => setStage("train")}
+                            disabled={Boolean(busy)}
                           >
                             Continue to training <Icon name="arrow" size={17} />
                           </button>
@@ -869,9 +904,9 @@ function App() {
                       ) : (
                         <>
                           <p className="summary-intro">
-                            All you need is a text column and a label column.
+                            {inputType === "image" ? "Create at least two labels, then add varied images for each. At least three independent groups per label are required; five or more are recommended." : "All you need is a text column and a label column."}
                           </p>
-                          <div className="csv-example">
+                          {inputType !== "image" && <div className="csv-example">
                             <div>
                               <span>text</span>
                               <span>label</span>
@@ -888,7 +923,7 @@ function App() {
                               <span>The app won’t open.</span>
                               <span>technical</span>
                             </div>
-                          </div>
+                          </div>}
                           <div className="small-note">
                             <Icon name="info" size={16} />
                             <p>
@@ -914,6 +949,7 @@ function App() {
                     </div>
                   </aside>
                 </div>
+                </>
               )}
 
               {stage === "train" && (
@@ -1095,7 +1131,7 @@ function App() {
                     <div className="margin-note">
                       <strong>Your examples set the rules.</strong>
                       <p>
-                        Training learns how to recognize your labels. You can review mistakes, try new texts, and use the result in your app.
+                        Training learns how to recognize your labels. You can review mistakes, try new {exampleUnit}, and use the result in your app.
                       </p>
                     </div>
                   </aside>
@@ -1131,11 +1167,11 @@ function App() {
                           ? report.test.seed_groups
                           : report.test.messages}
                         <em>
-                          {metricMode === "seed_metrics" ? "groups" : "texts"}
+                          {metricMode === "seed_metrics" ? "groups" : exampleUnit}
                         </em>
                       </strong>
                       <small>
-                        {report.train.messages} training texts
+                        {report.train.messages} training {exampleUnit}
                       </small>
                     </div>
                   </div>
@@ -1161,7 +1197,7 @@ function App() {
                             }
                             onClick={() => setMetricMode("message_metrics")}
                           >
-                            By text
+                            By {imageModel ? "image" : "text"}
                           </button>
                         </div>
                       </div>
@@ -1173,6 +1209,7 @@ function App() {
                               <th>PRECISION</th>
                               <th>RECALL</th>
                               <th>F1</th>
+                              <th>TEST {metricMode === "seed_metrics" ? "GROUPS" : exampleUnit.toUpperCase()}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1193,6 +1230,7 @@ function App() {
                                   <td>
                                     <strong>{values.f1.toFixed(3)}</strong>
                                   </td>
+                                  <td>{values.support}</td>
                                 </tr>
                               ),
                             )}
@@ -1245,7 +1283,7 @@ function App() {
                           <div className="mistake-list">
                             {report.incorrect_predictions.map((row, i) => (
                               <div key={i}>
-                                <p>{row.text}</p>
+                                {imageModel ? <img className="image-thumbnail" src={`/api/models/${model.id}/images/${row.id}`} alt={`${row.id}: actual ${row.label}`} loading="lazy" /> : <p>{row.text}</p>}
                                 <small>
                                   Actual: <strong>{row.label}</strong> ·
                                   Predicted: <strong>{row.prediction}</strong>
@@ -1268,7 +1306,7 @@ function App() {
                         </p>
                       </div>
                     </section>
-                    <section className="panel playground-panel">
+                    {imageModel ? <ImagePlayground key={model.id} modelId={model.id} send={sendImages} /> : <section className="panel playground-panel">
                       <div className="panel-heading">
                         <div>
                           <span className="eyebrow accent">
@@ -1370,9 +1408,9 @@ function App() {
                           ? "Scores are model probabilities, not calibrated confidence estimates."
                           : "Try a text the model hasn’t seen. It will choose one of its trained labels."}
                       </p>
-                    </section>
+                    </section>}
                   </div>
-                  <div id="use-classifier"><DeveloperPanel key={model.id} model={{ ...model, labels: Object.keys(report.seed_metrics.per_class) }} api={api} post={post} rateLimit={workspace.rate_limit} /></div>
+                  <div id="use-classifier"><DeveloperPanel key={model.id} model={{ ...model, input_type: report.input_type || "text", labels: Object.keys(report.seed_metrics.per_class) }} api={api} post={post} rateLimit={workspace.rate_limit} /></div>
                 </>
               )}
             </>

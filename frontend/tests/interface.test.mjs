@@ -87,7 +87,7 @@ function setup(handler, path = "/studio") {
   dom.window.scrollTo = () => {};
   const calls = [];
   dom.window.fetch = async (url, options = {}) => {
-    const payload = options.body ? JSON.parse(options.body) : undefined;
+    const payload = options.body ? (options.body instanceof dom.window.FormData ? options.body : JSON.parse(options.body)) : undefined;
     calls.push({ url, payload });
     const result = url === "/api/session" ? { required: false, authenticated: true }
       : url.endsWith("/keys") && !payload ? { keys: [] } : await handler(url, payload, options);
@@ -399,5 +399,83 @@ test("Studio explains oversized uploads and keeps the user at the upload step", 
     assert.ok(ui.document.querySelector('a[href="/#pricing"]'));
     const banking = [...ui.document.querySelectorAll(".example-card")].find(card => card.textContent.includes("Banking SMS"));
     assert.equal(banking.disabled, true);
+  } finally { ui.dom.window.close(); }
+});
+
+test("image labels, multipart upload, training, image playground, and applicable examples", async () => {
+  const imageDataset = {
+    ...dataset, input_type: "image", name: "Photo sorting", columns: [],
+    preview: [{ id: "image-1", label: "Red", url: "/api/datasets/dataset-1/images/image-1" }],
+    summary: { ...summary, messages: 10, seed_groups: 10, labels: ["Red", "Blue"], messages_by_label: { Red: 5, Blue: 5 }, mapping: {} },
+  };
+  const imageRun = { ...queued, name: "Photo sorting", settings: { input_type: "image", offline: true } };
+  const imageReport = { ...report, input_type: "image" };
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/workspace") return { runs: [], models: [], image_encoder_cached: true };
+    if (url === "/api/datasets/images") {
+      assert.equal(payload.getAll("images").length, 10);
+      assert.equal(payload.get("name"), "Photo sorting");
+      assert.deepEqual(JSON.parse(payload.get("manifest")).map(row => row.label), [...Array(5).fill("Red"), ...Array(5).fill("Blue")]);
+      return imageDataset;
+    }
+    if (url === "/api/runs") return imageRun;
+    if (url === "/api/runs/run-1") return { ...imageRun, status: "succeeded" };
+    if (url.endsWith("/report")) return imageReport;
+    if (url.endsWith("/predict")) {
+      assert.equal(payload.getAll("images").length, 1);
+      return { predictions: [{ image_index: 0, label: "Red", probabilities: { Red: 0.8, Blue: 0.2 } }] };
+    }
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    ui.button("Image classification").click();
+    await waitFor(() => ui.document.querySelector(".image-dataset-panel"));
+    ui.input("#project-name", "Photo sorting");
+    ui.input('input[aria-label="Label 1 name"]', "Red");
+    ui.input('input[aria-label="Label 2 name"]', "Blue");
+    for (let label = 0; label < 2; label++) {
+      const field = ui.document.querySelectorAll('.image-label-card input[type="file"]')[label];
+      const files = Array.from({ length: 5 }, (_, i) => new ui.dom.window.File([`fixture-${i}`], `photo-${label}-${i}.png`, { type: "image/png" }));
+      Object.defineProperty(field, "files", { value: files });
+      field.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+      await waitFor(() => ui.document.querySelectorAll(".image-example").length === (label + 1) * 5);
+    }
+    ui.button("Validate image dataset").click();
+    await waitFor(() => ui.document.querySelector(".ready-note"));
+    assert.match(ui.document.body.textContent, /exact crop/);
+    ui.button("Continue to training").click();
+    await waitFor(() => ui.document.querySelector(".training-summary"));
+    ui.button("Train classifier").click();
+    await waitFor(() => ui.document.querySelector('[aria-label="Image playground"]'));
+    assert.equal(ui.document.querySelector("#prediction-text"), null);
+    const prediction = ui.document.querySelector('.playground-panel input[type="file"]');
+    Object.defineProperty(prediction, "files", { value: [new ui.dom.window.File(["fixture"], "new.png", { type: "image/png" })] });
+    prediction.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => !ui.button("Classify images").disabled);
+    ui.button("Classify images").click();
+    await waitFor(() => ui.document.querySelector(".prediction-result"));
+    assert.match(ui.document.querySelector(".prediction-label").textContent, /Red/);
+    assert.match(ui.document.querySelector(".developer-panel").textContent, /images=@image.jpg/);
+    assert.match(ui.document.querySelector(".developer-panel").textContent, /path\/to\/image.jpg/);
+    assert.doesNotMatch(ui.document.body.textContent, /dinov2|DINO|foundation|Single text/);
+  } finally { ui.dom.window.close(); }
+});
+
+test("API examples default existing saved classifiers to text after viewing image examples", async () => {
+  const ui = setup(async url => url === "/api/workspace"
+    ? { runs: [{ ...queued, status: "succeeded", result: { metrics, labels: classes } }], models: [] }
+    : report, "/api-reference");
+  try {
+    await waitFor(() => ui.document.querySelectorAll('.api-reference select').length === 2);
+    const selects = ui.document.querySelectorAll('.api-reference select');
+    const example = [...ui.document.querySelectorAll('.api-reference select')].find(field => [...field.options].some(option => option.value === "image"));
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(example), "value").set.call(example, "image");
+    example.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => ui.document.querySelector('#quickstart code').textContent.includes("images=@"));
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(selects[0]), "value").set.call(selects[0], "run-1");
+    selects[0].dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => ui.document.querySelector('#quickstart code').textContent.includes("/v1/systemone"));
+    assert.ok(!ui.document.querySelector('#quickstart code').textContent.includes("images=@"));
   } finally { ui.dom.window.close(); }
 });

@@ -8,6 +8,8 @@ import torch
 
 from .data import load_examples
 from .features import FrozenEncoder
+from .image_data import load_image_examples
+from .image_features import FrozenImageEncoder
 from .pipeline import save_result, split_manifest, train_one, write_json
 from .workspace import Workspace
 
@@ -17,11 +19,12 @@ def execute_run(workspace, run, cache_dir):
     folder = workspace.run_folder(run_id)
     settings = run["settings"]
     try:
-        rows = load_examples(folder / "data.csv")
+        image_input = settings.get("input_type", "text") == "image"
+        rows = load_image_examples(folder / "data.json") if image_input else load_examples(folder / "data.csv")
         manifest, training, test = split_manifest(rows, settings["seed"], 0.2)
         write_json(folder / "split.json", manifest)
-        encoder = (FrozenEncoder(cache_dir=cache_dir, offline=settings["offline"])
-                   if settings["features"] == "modernbert" else None)
+        encoder_type = FrozenImageEncoder if image_input else FrozenEncoder
+        encoder = encoder_type(cache_dir=cache_dir, offline=settings["offline"])
 
         def progress(phase, value):
             workspace.update_run(run_id, phase=phase, progress=value)
@@ -34,6 +37,7 @@ def execute_run(workspace, run, cache_dir):
         workspace.update_run(run_id, status="succeeded", phase="completed", progress=100,
                              result_json=json.dumps({"labels": artifact["labels"],
                                                      "metrics": report["seed_metrics"],
+                                                     "input_type": "image" if image_input else "text",
                                                      "features": settings["features"]}))
     except Exception as exc:
         workspace.update_run(run_id, status="failed", phase="failed", error=str(exc))

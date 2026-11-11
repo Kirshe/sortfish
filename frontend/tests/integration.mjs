@@ -70,11 +70,32 @@ function send(message) {
 }
 
 async function request(path, options = {}) {
+  let body = options.body;
+  let body_base64;
+  let headers = options.headers || {};
+  if (body && typeof body !== "string") {
+    const form = new FormData();
+    for (const [key, value] of body.entries()) {
+      if (typeof value === "string") form.append(key, value);
+      else {
+        const bytes = await new Promise((resolve, reject) => {
+          const reader = new dom.window.FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsArrayBuffer(value);
+        });
+        form.append(key, new Blob([bytes], { type: value.type }), value.name);
+      }
+    }
+    const encoded = new Request("http://classifier.test", { method: "POST", body: form });
+    headers = { ...headers, "Content-Type": encoded.headers.get("content-type") };
+    body_base64 = Buffer.from(await encoded.arrayBuffer()).toString("base64");
+    body = undefined;
+  }
   const result = await send({
     path,
     method: options.method || "GET",
-    body: options.body,
-    headers: options.headers || {},
+    body, body_base64, headers,
   });
   requests.push({
     path,
@@ -271,6 +292,98 @@ async function uploadAndTrain() {
   return { id: download.split("/")[3], artifact };
 }
 
+
+async function imageWorkflow() {
+  button("New classifier").click();
+  await waitFor(() => document().querySelector(".drop-zone"));
+  button("Image classification").click();
+  await waitFor(() => document().querySelector(".image-dataset-panel"));
+  input("#project-name", "E2E image sorting");
+  input('input[aria-label="Label 1 name"]', "Red");
+  input('input[aria-label="Label 2 name"]', "Blue");
+  const fixtures = await new Promise((resolve, reject) => {
+    const program = `import base64,io,json\nfrom PIL import Image,ImageDraw\nimages=[]\nfor label in range(2):\n for i in range(5):\n  image=Image.new('RGB',(280+i,240),(190+i,30,20) if label==0 else (20,30,190+i))\n  ImageDraw.Draw(image).rectangle((30+i,40,80+i,90),fill=(10,200,40))\n  out=io.BytesIO(); image.save(out,format='PNG'); images.append(base64.b64encode(out.getvalue()).decode())\nprint(json.dumps(images))`;
+    const child = spawn(python, ["-c", program], { cwd: root, stdio: ["ignore", "pipe", "inherit"] });
+    let output = "";
+    child.stdout.on("data", part => { output += part; });
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve(JSON.parse(output)) : reject(new Error("Image fixture creation failed")));
+  });
+  for (let label = 0; label < 2; label++) {
+    const field = document().querySelectorAll('.image-label-card input[type="file"]')[label];
+    const files = fixtures.slice(label * 5, label * 5 + 5).map((content, i) => new dom.window.File([Buffer.from(content, "base64")], `photo-${label}-${i}.png`, { type: "image/png" }));
+    Object.defineProperty(field, "files", { value: files });
+    field.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => document().querySelectorAll(".image-example").length === (label + 1) * 5);
+  }
+  button("Validate image dataset").click();
+  await waitFor(() => document().querySelector(".ready-note"), "Labeled image upload failed");
+  const previews = [...document().querySelectorAll('.image-example img[src^="/api/"]')];
+  assert.equal(previews.length, 10);
+  assert.equal((await request(previews[0].getAttribute("src"))).status, 200);
+  await snapshot("image-dataset.html");
+  check("Real multipart image upload, labels, validation, and processed previews");
+  button("Continue to training").click();
+  await waitFor(() => document().querySelector(".training-summary"));
+  button("Train classifier").click();
+  await waitFor(() => document().querySelector('[aria-label="Image playground"]'), "Real image worker training failed", 120000);
+  const id = document().querySelector('.developer-panel input[readonly]').value;
+  const report = await (await request(`/api/models/${id}/report`)).json();
+  assert.equal(report.input_type, "image");
+  assert.equal(report.train.messages, 8);
+  assert.equal(report.test.messages, 2);
+  assert.ok(!document().querySelector("#prediction-text"));
+  check("Actual pretrained image encoder, background worker, and held-out evaluation");
+  const field = document().querySelector('.playground-panel input[type="file"]');
+  const image = new dom.window.File([Buffer.from(fixtures[0], "base64")], "new.png", { type: "image/png" });
+  Object.defineProperty(field, "files", { value: [image] });
+  field.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await waitFor(() => !button("Classify images").disabled);
+  button("Classify images").click();
+  await waitFor(() => document().querySelector(".prediction-result"));
+  const predictedLabel = document().querySelector(".prediction-label strong").textContent;
+  await snapshot("image-results.html");
+  input("#api-key-name", "Image integration key");
+  button("Create API key").click();
+  await waitFor(() => document().querySelector(".new-key code"));
+  const secret = document().querySelector(".new-key code").textContent;
+  button("I’ve saved it").click();
+  const form = new dom.window.FormData(); form.append("images", image);
+  const predicted = await request(`/v1/models/${id}/predict`, { method: "POST", headers: { Authorization: `Bearer ${secret}` }, body: form });
+  assert.equal(predicted.status, 200);
+  const expected = (await predicted.json()).predictions[0];
+  assert.equal(expected.label, predictedLabel);
+  assert.equal(expected.image_index, 0);
+  assert.ok(document().querySelector(".developer-panel").textContent.includes("images=@image.jpg"));
+  check("Image playground and public classifier API agree; generated examples use multipart");
+  for (const format of ["python", "onnx"]) {
+    const destination = join(output, `image-classifier-${format}.zip`);
+    const download = await send({ path: `/api/models/${id}/download?format=${format}`, download_to: destination });
+    assert.equal(download.status, 200);
+    const program = `import sys,zipfile,tempfile,json,torch,importlib.util\nfrom pathlib import Path\ntorch.set_num_threads(2)\nwith tempfile.TemporaryDirectory() as directory:\n archive=zipfile.ZipFile(sys.argv[1]); archive.extractall(directory)\n spec=importlib.util.spec_from_file_location('exported_image_classifier',Path(directory)/'classifier.py')\n module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)\n print(json.dumps(module.Classifier(directory).predict([__import__('base64').b64decode(sys.argv[2])])[0]),flush=True)`;
+    const actual = await new Promise((resolve, reject) => {
+      const child = spawn(python, ["-c", program, destination, fixtures[0]], { cwd: root, env: { ...process.env, HF_HUB_OFFLINE: "1" }, stdio: ["ignore", "pipe", "inherit"] });
+      let stdout = ""; child.stdout.on("data", part => { stdout += part; });
+      child.on("error", reject);
+      child.on("close", code => code === 0 ? resolve(JSON.parse(stdout)) : reject(new Error(`Image ${format} export failed`)));
+    });
+    assert.equal(actual.label, expected.label);
+    for (const label of Object.keys(expected.probabilities)) assert.ok(Math.abs(actual.probabilities[label] - expected.probabilities[label]) < 1e-5);
+    check(`Real image ${format} bundle reload matches hosted predictions`);
+  }
+  dom.window.close(); await send({ operation: "restart" }); await openUI();
+  button("Your classifiers").click();
+  await waitFor(() => [...document().querySelectorAll(".model-card")].some(card => card.textContent.includes("E2E image sorting")));
+  [...document().querySelectorAll(".model-card")].find(card => card.textContent.includes("E2E image sorting")).click();
+  await waitFor(() => document().querySelector('[aria-label="Image playground"]'));
+  const afterRestart = await request(`/v1/models/${id}`, { headers: { Authorization: `Bearer ${secret}` } });
+  assert.equal((await afterRestart.json()).input_type, "image");
+  button("Revoke").click();
+  await waitFor(() => document().querySelector(".key-list").textContent.includes("Revoked"));
+  assert.equal((await request(`/v1/models/${id}`, { headers: { Authorization: `Bearer ${secret}` } })).status, 401);
+  check("Image classifier survives restart and API revocation takes effect immediately");
+}
+
 try {
   await Promise.race([
     ready,
@@ -462,6 +575,7 @@ with tempfile.TemporaryDirectory() as directory:
   assert.ok(document().querySelector('a[href="/v1/openapi.json"]'));
   await snapshot("api-reference.html");
   check("API reference navigation, examples, and OpenAPI download");
+  await imageWorkflow();
   assert.deepEqual(errors, [], "DOM or React errors");
   const summary = {
     passed: true,

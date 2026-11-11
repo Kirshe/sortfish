@@ -18,7 +18,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(baseURL);
-  await page.getByRole("heading", { name: /Your examples/, level: 1 }).waitFor();
+  await page.getByRole("heading", { name: /Your decisions/, level: 1 }).waitFor();
   await page.getByRole("button", { name: "Try shipping example", exact: true }).click();
   assert.match(await page.locator(".home-example-result strong").textContent(), /Shipping/);
   assert.equal(await page.locator(".home-price-card").count(), 3);
@@ -91,9 +91,46 @@ try {
     ),
     false,
   );
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.getByRole("button", { name: "Image classification", exact: true }).click();
+  await page.locator(".image-dataset-panel").waitFor();
+  await page.locator("#project-name").fill("Browser image sorting");
+  await page.getByRole("textbox", { name: "Label 1 name", exact: true }).fill("Red");
+  await page.getByRole("textbox", { name: "Label 2 name", exact: true }).fill("Blue");
+  const pictures = await page.evaluate(() => Array.from({ length: 10 }, (_, i) => {
+    const canvas = document.createElement("canvas"); canvas.width = 280 + i; canvas.height = 240;
+    const context = canvas.getContext("2d"); context.fillStyle = i < 5 ? `rgb(${190+i},30,20)` : `rgb(20,30,${190+i})`;
+    context.fillRect(0, 0, canvas.width, canvas.height); context.fillStyle = "#10cc30"; context.fillRect(30+i,40,50,50);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }));
+  for (let label = 0; label < 2; label++) {
+    await page.locator('.image-label-card input[type="file"]').nth(label).setInputFiles(pictures.slice(label*5,label*5+5).map((data, i) => ({ name: `photo-${label}-${i}.png`, mimeType: "image/png", buffer: Buffer.from(data, "base64") })));
+  }
+  await page.getByRole("button", { name: "Validate image dataset", exact: true }).click();
+  await page.getByText("Validated and ready to train").waitFor();
+  await page.locator('.image-example img[src^="/api/"]').first().waitFor();
+  assert.equal(await page.locator('.image-example img[src^="/api/"]').count(), 10);
+  await page.screenshot({ path: "test-results/images-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/images-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "Image uploads overflow on mobile");
+  await page.getByRole("button", { name: "Continue to training", exact: true }).click();
+  await page.getByRole("button", { name: "Train classifier", exact: true }).click();
+  await page.getByRole("region", { name: "Image playground", exact: true }).waitFor({ timeout: 120000 });
+  await page.locator('.playground-panel input[type="file"]').setInputFiles({ name: "new.png", mimeType: "image/png", buffer: Buffer.from(pictures[0], "base64") });
+  await page.getByRole("button", { name: "Classify images", exact: true }).click();
+  await page.locator(".prediction-result").waitFor({ timeout: 60000 });
+  assert.equal(await page.locator("#prediction-text").count(), 0);
+  assert.match(await page.locator(".developer-panel").textContent(), /images=@image.jpg/);
+  await page.screenshot({ path: "test-results/image-results-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "Image results overflow on mobile");
+  await page.getByRole("button", { name: "ONNX bundle", exact: true }).click();
+  const imageDownload = page.waitForEvent("download", { timeout: 180000 });
+  await page.getByRole("link", { name: "Download ONNX bundle", exact: true }).click();
+  assert.match((await imageDownload).suggestedFilename(), /-onnx.zip$/);
   assert.deepEqual(errors, [], "Browser reported JavaScript errors");
   console.log(
-    "Passed: train, evaluate, predict, export, reload, and mobile layout.",
+    "Passed: text and image upload, train, evaluate, predict, export, reload, and mobile layout.",
   );
 } finally {
   await browser.close();

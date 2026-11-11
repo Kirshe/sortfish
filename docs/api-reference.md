@@ -1,6 +1,6 @@
 # Decision API v1
 
-sorteazy turns labeled examples into custom decision models. Send text and get a structured choice, a yes/no probability, or an ordered score that your application can use directly.
+sorteazy turns labeled text or image examples into custom classifiers. Both support batch predictions; text classifiers also provide a structured choice, yes/no probability, or ordered score.
 
 Base URL: the origin where your service is hosted, for example `https://your-domain.example`. Replace this placeholder with your configured domain. The browser reference is `/api-reference`; the OpenAPI 3.1 document is `/v1/openapi.json`.
 
@@ -68,7 +68,7 @@ The browser reference also provides JavaScript examples and fills in labels and 
 | POST | `/v1/systemone` | Typed answers to named questions about one state. |
 | POST | `/v1/models/{model_id}/predict` | Batch predictions in input order. |
 
-Metadata retains `id`, `name`, `labels`, `status`, `max_tokens`, `max_batch_size`, and `endpoint`. It also includes `description`, `release_date` (the training run's creation date, or the example artifact's saved date), and `decision_endpoint`. Use `id` as the stable `model` value. The returned display `name` is also accepted as an alias within the key's classifier scope. Responses always resolve that alias to the ID.
+Metadata contains `id`, `name`, `labels`, `status`, `input_type`, `max_batch_size`, `endpoint`, `description`, and `release_date` (the training run's creation date, or the example artifact's saved date). Text classifiers retain `max_tokens` and `decision_endpoint`. Image classifiers instead include `max_image_bytes`, `max_image_pixels`, `max_request_bytes`, and `image_formats`. Use `id` as the stable `model` value. The returned display `name` is also accepted as an alias within the key's classifier scope. Responses always resolve that alias to the ID.
 
 ## Typed decisions
 
@@ -165,9 +165,51 @@ Example response (illustrative):
 
 Every result contains every training label in `probabilities`. The `X-Request-ID` header matches the batch JSON request ID.
 
+## Image prediction
+
+The same prediction route accepts multipart uploads for classifiers with `input_type: "image"`. Repeat the `images` file field for a batch. Do not send JSON texts to an image classifier or image files to a text classifier. The typed `/v1/systemone` route currently supports text classifiers only.
+
+```sh
+curl 'http://127.0.0.1:8000/v1/models/YOUR_MODEL_ID/predict' \
+  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
+  -F 'images=@photo.jpg' \
+  -F 'images=@another.png'
+```
+
+```python
+import os
+import requests
+
+with open("photo.jpg", "rb") as image:
+    response = requests.post(
+        "https://your-domain.example/v1/models/YOUR_MODEL_ID/predict",
+        headers={"Authorization": f"Bearer {os.environ['SORTEAZY_API_KEY']}"},
+        files=[("images", ("photo.jpg", image, "image/jpeg"))],
+        timeout=60,
+    )
+response.raise_for_status()
+print(response.json()["predictions"])
+```
+
+Example response; labels and scores are illustrative:
+
+```json
+{
+  "model_id": "YOUR_MODEL_ID",
+  "request_id": "b231c8d4479c42af891a1e8a2ab2e445",
+  "predictions": [
+    {"image_index":0,"label":"product","probabilities":{"product":0.8,"packaging":0.2}}
+  ]
+}
+```
+
+Results stay in input order. `image_index` starts at zero; each result includes every saved label in `probabilities`. Images are EXIF-oriented, converted to RGB (transparency on white), resized to a shortest edge of 256, and center-cropped to 224 × 224, matching the Builder previews and standalone bundles. See [image classification](image-classification.md).
+
+Image batches contain 1–10 JPEG, PNG, or static WebP files. Each file must be nonempty, at most 5 MiB, and at most 16 megapixels when decoded. Total multipart requests, including overhead, must be at most 50 MiB. Corrupt, animated, and unsupported images are rejected. Content-compressed requests are unsupported. Keys, rate limits, revocation, and request IDs behave the same as for text predictions.
+
 ## Limits and errors
 
-Batches contain 1–100 nonempty strings. Decision requests contain one state and 1–100 named questions. Both routes accept at most 256 KB of uncompressed JSON. The default rate is 60 requests per key per minute, configurable by the operator and shared across public endpoints. Authenticated requests with invalid input also count. Token limits are included in classifier metadata; oversized states and texts are rejected without truncation.
+Text batches contain 1–100 nonempty strings. Decision requests contain one state and 1–100 named questions. Both routes accept at most 256 KB of uncompressed JSON. The default rate is 60 requests per key per minute, configurable by the operator and shared across public endpoints. Authenticated requests with invalid input also count. Token limits are included in classifier metadata; oversized states and texts are rejected without truncation.
 
 | Status | Error code | Meaning |
 | --- | --- | --- |
@@ -176,9 +218,9 @@ Batches contain 1–100 nonempty strings. Decision requests contain one state an
 | 404 | not_found | Unknown classifier or endpoint. |
 | 409 | model_not_ready | Training has not completed. |
 | 410 | model_retired | Retrain an older classifier. |
-| 413 | request_too_large | Body exceeds 256 KB. |
-| 415 | unsupported_media_type | Send an uncompressed JSON body. |
-| 422 | invalid_request | Invalid JSON, state, question mapping, batch, text, or token length. |
+| 413 | request_too_large | Text body exceeds 256 KB, image file exceeds 5 MiB, or multipart body exceeds 50 MiB. |
+| 415 | unsupported_media_type | Use uncompressed JSON for text or uncompressed multipart files for images. |
+| 422 | invalid_request | Invalid JSON, state, question mapping, batch, text, token length, or image content/dimensions. |
 | 429 | rate_limit_exceeded | Wait for the `Retry-After` seconds before retrying. |
 | 503 | service_unavailable | Prediction temporarily unavailable. Retry with backoff. |
 

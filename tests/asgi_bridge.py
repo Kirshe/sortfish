@@ -108,7 +108,8 @@ async def main(workspace, cache_dir):
                         continue
                     response = await asyncio.wait_for(client.request(
                         request.get("method", "GET"), request["path"],
-                        content=request.get("body"), headers=request.get("headers", {}),
+                        content=base64.b64decode(request["body_base64"]) if "body_base64" in request else request.get("body"),
+                        headers=request.get("headers", {}),
                     ), timeout=120)
                     respond({"id": request_id, "status": response.status_code,
                              "headers": dict(response.headers),

@@ -15,11 +15,11 @@ For frontend development, run `npm --prefix frontend run dev` while the Python s
 
 ## Lifecycle
 
-Training returns a run ID immediately. The worker claims queued jobs transactionally, reports progress, and writes results. Leaving the page does not interrupt training. On restart, interrupted jobs are marked failed and may be retried. Training uses downloaded prediction files and caches text representations.
+Training returns a run ID immediately. The worker claims queued jobs transactionally, reports progress, and writes results. Leaving the page does not interrupt training. On restart, interrupted jobs are marked failed and may be retried. Training uses downloaded prediction files and caches text or image representations. Dataset input_type selects the encoder automatically. Image datasets store manifests and image blobs; queued runs copy both into immutable snapshots. Existing datasets and classifiers without input_type default to text.
 
 Inference runs in a thread pool with serialized model access. The server keeps one classifier in memory between requests. Training has its own prediction instance in the worker process. Run one application server per workspace.
 
-Exports are prepared in a thread pool, serialized within the server process, and cached by artifact hash. ZIP files are streamed from disk. A Python export includes local weights; an ONNX export includes an end-to-end prediction graph and is checked against Python predictions at multiple batch and sequence lengths. Both include a standalone runtime, tokenizer, examples, and dependency requirements.
+Exports are prepared in a thread pool, serialized within the server process, and cached by artifact hash. ZIP files are streamed from disk. A Python export includes local weights; an ONNX export includes an end-to-end prediction graph and is checked against Python predictions at multiple batch and sequence lengths. Both include a standalone runtime, text tokenization or image preprocessing, examples, and dependency requirements. Image ONNX graphs accept dynamic batches of [3,224,224] pixel tensors; text graphs retain dynamic batch and sequence dimensions. Image bundles omit training images and share the hosted preprocessing implementation.
 
 ## Private workspace routes
 
@@ -31,7 +31,10 @@ Hosted deployments require a workspace access token for all `/api/` routes excep
 | GET | `/api/health` | Server and worker status. |
 | GET / POST / DELETE | `/api/session` | Read auth status, sign in, or revoke the browser session. |
 | GET | `/api/workspace` | Runs, included classifiers, configuration, and examples. |
-| POST | `/api/datasets` | Upload `{name, filename, csv}`. |
+| POST | `/api/datasets` | Upload `{name, filename, csv}` for text. |
+| POST | `/api/datasets/images` | Upload multipart name, JSON manifest (label and optional group_id per image), and repeated images files. Validates the complete dataset. |
+| GET | `/api/datasets/{dataset_id}/images/{image_id}` | Authenticated processed image preview. |
+| GET | `/api/models/{model_id}/images/{image_id}` | Authenticated run-snapshot image preview for mistake review. |
 | GET | `/api/datasets/{id}` | Dataset and validation summary. |
 | POST | `/api/datasets/{id}/validate` | Map text, label, and optional identity columns. |
 | POST | `/api/examples/{id}` | Load an included dataset. |
@@ -69,4 +72,4 @@ For browser rendering checks, start the service and run `npm --prefix frontend r
 
 The public homepage at `/` introduces the workflow, offers an illustrative interactive example, and displays the server’s plan catalog. `/pricing` links directly to its pricing section. The existing Builder is served at `/studio`; both pages use the same React build and service origin.
 
-`plans.py` defines the catalog and resolves the operator-controlled `EASY_CLASSIFIERS_PLAN`. Workspace validation enforces the sample limit on uploads, column validation, and training of saved datasets. Free is limited to 20 records per dataset; inputs are rejected rather than silently truncated. Client requests cannot change the workspace plan. Paid pricing is marked as coming soon because payment processing is not connected.
+`plans.py` defines the catalog and resolves the operator-controlled `EASY_CLASSIFIERS_PLAN`. Workspace validation enforces the sample limit on uploads, column validation, and training of saved datasets. Free is limited to 20 CSV records or 20 labeled images per dataset; inputs are rejected rather than silently truncated. Client requests cannot change the workspace plan. Paid pricing is marked as coming soon because payment processing is not connected.

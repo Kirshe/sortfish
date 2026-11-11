@@ -50,8 +50,10 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     progress = progress or (lambda phase, value: None)
     train_rows = [rows[i] for i in train_indices]
     test_rows = [rows[i] for i in test_indices]
-    texts = [row["text"] for row in rows]
-    train_texts = [row["text"] for row in train_rows]
+    image_input = kind == "dinov2"
+    field = "image" if image_input else "text"
+    texts = [row[field] for row in rows]
+    train_texts = [row[field] for row in train_rows]
     labels = [row["label"] for row in train_rows]
     classes = label_vocabulary(train_rows)
     if len(classes) < 2 or any(row["label"] not in classes for row in test_rows):
@@ -97,16 +99,18 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     predictions = []
     for row, score in zip(test_rows, scores):
         label = classes[max(range(len(classes)), key=lambda i: score[i])]
-        predictions.append({**row, "prediction": label, "correct": label == row["label"],
+        public_row = {key: value for key, value in row.items() if key != "image"}
+        predictions.append({**public_row, "prediction": label, "correct": label == row["label"],
                             **{f"p_{name}": value for name, value in zip(classes, score)}})
     versions = {}
-    for package in ["torch", "transformers", "tokenizers"]:
+    for package in ["torch", "transformers", "tokenizers", "Pillow", "numpy"]:
         try:
             versions[package] = version(package)
         except PackageNotFoundError:
             pass
     artifact = {
-        "schema_version": 2, "task": "single_label_classification",
+        "schema_version": 3 if image_input else 2, "task": "single_label_classification",
+        "input_type": "image" if image_input else "text",
         "labels": classes, "features": feature_config, "head": head,
         "training": {"dataset_sha256": fingerprint(rows), "seed": seed,
                      "ids": [row["id"] for row in train_rows],
@@ -117,6 +121,7 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
     majority = max(classes, key=labels.count)
     majority_scores = [[float(label == majority) for label in classes] for _ in test_rows]
     report = {
+        "input_type": "image" if image_input else "text",
         "features": kind, "encoder": feature_config if encoder else None,
         "train": describe(train_rows), "test": describe(test_rows),
         "selected_l2": best["l2"], "validation": candidates,
@@ -126,7 +131,7 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
         "majority_baseline_seed_metrics": seed_metrics(test_rows, majority_scores, classes),
         "incorrect_predictions": [row for row in predictions if not row["correct"]],
         "limitations": ["Small holdouts can give uncertain estimates of performance.",
-                        "Separate groups can still share similar wording; group related examples together.",
+                        "Group related images together." if image_input else "Separate groups can still share similar wording; group related examples together.",
                         "Predictions always choose a training label; scores are not calibrated."],
     }
     return artifact, report, predictions
@@ -140,9 +145,10 @@ def save_result(folder, artifact, report, predictions):
         writer.writeheader()
         writer.writerows(predictions)
     results = report["seed_metrics"]
+    unit = "images" if report.get("input_type") == "image" else "messages"
     lines = ["# Classifier evaluation", "",
-             f"Train: {report['train']['messages']} messages, {report['train']['seed_groups']} seed groups.",
-             f"Test: {report['test']['messages']} messages, {report['test']['seed_groups']} seed groups.", "",
+             f"Train: {report['train']['messages']} {unit}, {report['train']['seed_groups']} seed groups.",
+             f"Test: {report['test']['messages']} {unit}, {report['test']['seed_groups']} seed groups.", "",
              "Metrics below average predictions within each held-out seed group.", "",
              f"Accuracy: {results['accuracy']:.3f}. Macro-F1: {results['macro_f1']:.3f}.",
              f"Selected L2: {report['selected_l2']} (training-only group cross-validation).", "",

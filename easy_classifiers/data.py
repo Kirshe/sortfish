@@ -103,7 +103,8 @@ def validation_folds(rows, seed=42):
 def fingerprint(rows):
     import json
 
-    body = json.dumps(rows, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    portable = [{key: value for key, value in row.items() if key != "image"} if "image" in row else row for row in rows]
+    body = json.dumps(portable, sort_keys=True, ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(body).hexdigest()
 
 

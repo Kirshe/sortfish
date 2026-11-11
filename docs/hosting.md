@@ -35,7 +35,7 @@ export EASY_CLASSIFIERS_ADMIN_TOKEN='YOUR_RANDOM_WORKSPACE_SECRET'
 
 Place this behind an HTTPS reverse proxy. Run one application process per workspace; it owns one serial training worker. Do not configure multiple Uvicorn workers against the same workspace. Separate deployments are required for independent customer workspaces.
 
-The server needs outbound access for the first prediction-file download. Once cached, select the downloaded-files-only option in training to avoid downloads. ONNX exports are checked against the Python predictions before being made available.
+The server needs outbound access for the first prediction-file download for each input type. Image training caches its prediction files separately from text training. Image requests have a 50 MiB streaming limit, a 5 MiB per-file limit, and a 16-megapixel decoded limit. Configure any additional reverse proxy to allow these multipart requests while retaining authentication. Image decoding and training use bounded batches; measure CPU, memory, and export latency for representative workloads. Once cached, select the downloaded-files-only option in training to avoid downloads. ONNX exports are checked against the Python predictions before being made available.
 
 ## Configuration
 
@@ -46,7 +46,7 @@ The server needs outbound access for the first prediction-file download. Once ca
 | `EASY_CLASSIFIERS_PLAN` | Server-controlled workspace plan: `free` (20 samples/dataset), `pro` (2,000), or `business` (20,000). Defaults to `free`; this is not a billing integration. |
 | `DOMAIN` | Domain used by the Docker HTTPS proxy. |
 | `--workspace` | Persistent datasets, runs, API-key hashes, sessions, and exports. |
-| `--cache-dir` | Downloaded prediction files and cached text representations. |
+| `--cache-dir` | Downloaded prediction files and cached text and image representations. |
 
 API keys are shown only on creation. A key is scoped to one classifier and cannot administer the workspace. Key revocation is immediate. Session cookies are HttpOnly, SameSite=Strict, secure over HTTPS, and expire after 12 hours. Signing out revokes the session. Rotating the workspace access token requires restarting the server and automatically invalidates existing browser sessions.
 

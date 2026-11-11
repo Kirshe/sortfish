@@ -28,6 +28,9 @@ class PredictionGraph(torch.nn.Module):
 
     def forward(self, input_ids, attention_mask):
         hidden = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
+        return self.classify(hidden)
+
+    def classify(self, hidden):
         features = F.normalize(hidden.float(), dim=1).double()
         if self.binary:
             positive = torch.sigmoid(features @ self.weights + self.bias)
@@ -39,6 +42,9 @@ def build_bundle(model_folder, cache_dir, format="python"):
     if format not in {"python", "onnx"}:
         raise ValueError("Export format must be python or onnx")
     model_folder = Path(model_folder)
+    if json.loads((model_folder / "model.json").read_text()).get("input_type") == "image":
+        from .image_exports import build_image_bundle
+        return build_image_bundle(model_folder, cache_dir, format, _export_lock)
     digest = hashlib.sha256((model_folder / "model.json").read_bytes()
                             + Path(__file__).read_bytes()
                             + Path(__file__).with_name("bundle_runtime.py").read_bytes()).hexdigest()[:16]

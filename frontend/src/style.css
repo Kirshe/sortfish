@@ -1,4 +1,26 @@
 /* Studio: a wide canvas, cobalt accents, and one clear workflow. */
+.modality-tabs { margin: 0 0 22px; }
+.image-labels { border: 0; padding: 0; margin: 24px 0; min-width: 0; }
+.image-labels legend { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.image-label-card { border: 1px solid var(--line); border-radius: 9px; padding: 16px; margin-bottom: 12px; display: grid; gap: 12px; }
+.image-label-card .field-label, .image-example .field-label { display: grid; gap: 8px; }
+.image-label-card input[type=file], .playground-panel input[type=file] { display: block; width: 100%; margin-top: 10px; font-size: 12px; letter-spacing: normal; }
+.image-label-card small { color: var(--muted); }
+.image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin: 20px 0; }
+.image-example { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; display: grid; align-content: start; gap: 12px; }
+.image-thumbnail { display: block; width: 100%; max-width: 224px; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #f3f4f8; }
+.image-example .image-thumbnail { max-width: none; }
+.image-example select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+.image-example .text-input { width: 100%; min-width: 0; padding: 8px; }
+.image-filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.image-example figcaption { font-size: 12px; overflow-wrap: anywhere; }
+.image-dataset-panel > h3 { margin-top: 28px; }
+.image-dataset-panel { min-width: 0; }
+@media (max-width: 600px) {
+  .image-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .modality-tabs { display: flex; width: 100%; }
+  .modality-tabs button { flex: 1; white-space: normal; }
+}
 :root {
   font-family: Arial, Helvetica, sans-serif;
   color: #222636;
