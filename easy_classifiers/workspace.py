@@ -134,6 +134,39 @@ class Workspace:
         if samples > self.plan["sample_limit"]:
             raise DatasetLimitError(self.plan, samples)
 
+    def upload_text_examples(self, name, examples):
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Give this classifier a name")
+        if not isinstance(examples, list) or not examples:
+            raise ValueError("Add labeled text samples before validating")
+        self.check_sample_limit(len(examples))
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=["id", "text", "label", "group_id"])
+        writer.writeheader()
+        for index, example in enumerate(examples):
+            if (not isinstance(example, dict) or any(not isinstance(example.get(field), str) or not example[field].strip()
+                                                     for field in ("text", "label"))):
+                raise ValueError(f"Sample {index + 1} needs text and a label")
+            group = example.get("group_id", "")
+            if not isinstance(group, str):
+                raise ValueError("Related-sample groups must be text")
+            writer.writerow({"id": f"sample-{index + 1}", "text": example["text"], "label": example["label"],
+                             "group_id": group.strip() or hashlib.sha256(example["text"].strip().encode("utf-8")).hexdigest()})
+        dataset = self.upload(name, "manual-examples.csv", buffer.getvalue())
+        try:
+            return self.validate(dataset["id"], {field: field for field in writer.fieldnames})
+        except Exception:
+            with self.connect() as db:
+                db.execute("DELETE FROM datasets WHERE id=?", (dataset["id"],))
+            shutil.rmtree(self.directory / "datasets" / dataset["id"])
+            raise
+
+    def upload_image_archive(self, name, content):
+        from .image_archives import read_image_archive
+
+        images, manifest = read_image_archive(content, self.check_sample_limit)
+        return self.upload_images(name, images, manifest)
+
     def upload_images(self, name, images, manifest):
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Give this image classifier a name")

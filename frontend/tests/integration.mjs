@@ -172,7 +172,7 @@ async function openUI() {
   dom.window.document.head.append(style);
   dom.window.fetch = (path, options) => request(path, options);
   dom.window.eval(productionJavaScript);
-  await waitFor(() => dom.window.document.querySelector(".drop-zone"));
+  await waitFor(() => dom.window.document.querySelector(".text-dataset-panel"));
   await waitFor(() =>
     requests.some(
       (item) => item.path === "/api/workspace" && item.status === 200,
@@ -231,6 +231,8 @@ async function uploadAndTrain() {
   const features = "classifier";
   button("New classifier").click();
   await waitFor(() => document().querySelector("#project-name"));
+  button("Import file").click();
+  await waitFor(() => document().querySelector(".drop-zone"));
   input("#project-name", `E2E support — ${features}`);
   const element = document().querySelector("input[type=file]");
   const file = new File([csv], "support-custom-columns.csv", {
@@ -293,36 +295,90 @@ async function uploadAndTrain() {
 }
 
 
+
+async function manualTextWorkflow() {
+  button("New classifier").click();
+  await waitFor(() => document().querySelector(".text-dataset-panel"));
+  assert.equal(button("Add examples").getAttribute("aria-pressed"), "true");
+  input("#project-name", "E2E manual support");
+  button("Add label").click();
+  await waitFor(() => document().querySelectorAll(".class-card").length === 3);
+  const labels = ["billing", "shipping", "technical"];
+  labels.forEach((label, i) => input(`[aria-label="Label ${i + 1} name"]`, label));
+  const rows = csv.trim().split("\n").slice(1).map(line => ({ text: line.slice(0, line.lastIndexOf(",")), label: line.slice(line.lastIndexOf(",") + 1) }));
+  let count = 0;
+  for (const label of labels) for (const row of rows.filter(row => row.label === label).slice(0, 4)) {
+    button(`Add text sample for ${label}`).click();
+    count += 1;
+    await waitFor(() => document().querySelectorAll(".text-example").length === count);
+    input(`[aria-label="Text sample ${count}"]`, row.text);
+  }
+  button("Validate text dataset").click();
+  await waitFor(() => document().querySelector(".ready-note"), "Manual text validation failed");
+  assert.equal(document().querySelector(".mapping-grid"), null);
+  await snapshot("manual-text-dataset.html");
+  check("Manual text class editor and normal grouped validation without a CSV upload");
+  button("Continue to training").click();
+  await waitFor(() => document().querySelector(".training-summary"));
+  button("Train classifier").click();
+  await waitFor(() => document().querySelector(".result-metrics"), "Manual text worker failed");
+  const id = document().querySelector('.developer-panel input[readonly]').value;
+  const report = await (await request(`/api/models/${id}/report`)).json();
+  assert.deepEqual(report.labels, labels);
+  assert.equal(report.train.messages, 9);
+  assert.equal(report.test.messages, 3);
+  input("#prediction-text", "Please send my invoice.");
+  await waitFor(() => !button("Classify text").disabled);
+  button("Classify text").click();
+  await waitFor(() => document().querySelector(".prediction-result"));
+  await snapshot("manual-text-results.html");
+  check("Manual text dataset trains in the real worker and predicts through the shared results flow");
+}
+
 async function imageWorkflow() {
   button("New classifier").click();
-  await waitFor(() => document().querySelector(".drop-zone"));
+  await waitFor(() => document().querySelector(".text-dataset-panel"));
   button("Image classification").click();
   await waitFor(() => document().querySelector(".image-dataset-panel"));
   input("#project-name", "E2E image sorting");
   input('input[aria-label="Label 1 name"]', "Red");
   input('input[aria-label="Label 2 name"]', "Blue");
-  const fixtures = await new Promise((resolve, reject) => {
-    const program = `import base64,io,json\nfrom PIL import Image,ImageDraw\nimages=[]\nfor label in range(2):\n for i in range(5):\n  image=Image.new('RGB',(280+i,240),(190+i,30,20) if label==0 else (20,30,190+i))\n  ImageDraw.Draw(image).rectangle((30+i,40,80+i,90),fill=(10,200,40))\n  out=io.BytesIO(); image.save(out,format='PNG'); images.append(base64.b64encode(out.getvalue()).decode())\nprint(json.dumps(images))`;
+  const fixtureData = await new Promise((resolve, reject) => {
+    const program = `import base64,io,json,zipfile,csv
+from PIL import Image,ImageDraw
+images=[]
+for label in range(2):
+ for i in range(5):
+  image=Image.new('RGB',(280+i,240),(190+i,30,20) if label==0 else (20,30,190+i))
+  ImageDraw.Draw(image).rectangle((30+i,40,80+i,90),fill=(10,200,40))
+  out=io.BytesIO(); image.save(out,format='PNG'); images.append(base64.b64encode(out.getvalue()).decode())
+archive=io.BytesIO(); manifest=io.StringIO(); writer=csv.writer(manifest); writer.writerow(['filename','label'])
+with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as bundle:
+ for i,content in enumerate(images):
+  name='images/photo-'+str(i)+'.png'; bundle.writestr('dataset/'+name,base64.b64decode(content)); writer.writerow([name,'Red' if i<5 else 'Blue'])
+ bundle.writestr('dataset/labels.csv',manifest.getvalue())
+print(json.dumps({'images':images,'archive':base64.b64encode(archive.getvalue()).decode()}))`;
     const child = spawn(python, ["-c", program], { cwd: root, stdio: ["ignore", "pipe", "inherit"] });
     let output = "";
     child.stdout.on("data", part => { output += part; });
     child.on("error", reject);
     child.on("close", code => code === 0 ? resolve(JSON.parse(output)) : reject(new Error("Image fixture creation failed")));
   });
-  for (let label = 0; label < 2; label++) {
-    const field = document().querySelectorAll('.image-label-card input[type="file"]')[label];
-    const files = fixtures.slice(label * 5, label * 5 + 5).map((content, i) => new dom.window.File([Buffer.from(content, "base64")], `photo-${label}-${i}.png`, { type: "image/png" }));
-    Object.defineProperty(field, "files", { value: files });
-    field.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
-    await waitFor(() => document().querySelectorAll(".image-example").length === (label + 1) * 5);
-  }
-  button("Validate image dataset").click();
+  const fixtures = fixtureData.images;
+  button("Import file").click();
+  await waitFor(() => document().querySelector('[aria-label="Upload ZIP file"]'));
+  const archiveField = document().querySelector('[aria-label="Upload ZIP file"]');
+  const zip = new dom.window.File([Buffer.from(fixtureData.archive, "base64")], "photos.zip", { type: "application/zip" });
+  Object.defineProperty(archiveField, "files", { value: [zip] });
+  archiveField.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await waitFor(() => !button("Validate ZIP dataset").disabled);
+  button("Validate ZIP dataset").click();
   await waitFor(() => document().querySelector(".ready-note"), "Labeled image upload failed");
   const previews = [...document().querySelectorAll('.image-example img[src^="/api/"]')];
   assert.equal(previews.length, 10);
   assert.equal((await request(previews[0].getAttribute("src"))).status, 200);
   await snapshot("image-dataset.html");
-  check("Real multipart image upload, labels, validation, and processed previews");
+  check("Nested ZIP and label CSV import, validation, and processed previews");
   button("Continue to training").click();
   await waitFor(() => document().querySelector(".training-summary"));
   button("Train classifier").click();
@@ -575,6 +631,7 @@ with tempfile.TemporaryDirectory() as directory:
   assert.ok(document().querySelector('a[href="/v1/openapi.json"]'));
   await snapshot("api-reference.html");
   check("API reference navigation, examples, and OpenAPI download");
+  await manualTextWorkflow();
   await imageWorkflow();
   assert.deepEqual(errors, [], "DOM or React errors");
   const summary = {

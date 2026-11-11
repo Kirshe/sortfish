@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
 import { Home } from "./home.jsx";
+import { DatasetFilePicker, TextDatasetBuilder } from "./dataset-entry.jsx";
 import { ImageDatasetBuilder, ImagePlayground } from "./images.jsx";
 
 const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
@@ -106,6 +107,10 @@ function App() {
   const [authenticated, setAuthenticated] = useState(null);
   const [dataset, setDataset] = useState(null);
   const [inputType, setInputType] = useState("text");
+  const [entryMode, setEntryMode] = useState("manual");
+  const [textDraft, setTextDraft] = useState(null);
+  const [imageDraft, setImageDraft] = useState(null);
+  const [draftVersion, setDraftVersion] = useState(0);
   const [name, setName] = useState("");
   const [mapping, setMapping] = useState({
     text: "",
@@ -120,14 +125,12 @@ function App() {
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [metricMode, setMetricMode] = useState("seed_metrics");
   const [text, setText] = useState("");
   const [batch, setBatch] = useState(false);
   const [predictions, setPredictions] = useState(null);
   const [predictionBusy, setPredictionBusy] = useState(false);
   const [predictionError, setPredictionError] = useState("");
-  const fileInput = useRef(null);
   const navigation = useRef(0);
   const currentInputType = useRef(inputType);
   currentInputType.current = inputType;
@@ -199,6 +202,8 @@ function App() {
     setStage("data");
     setDataset(null);
     setInputType("text");
+    setEntryMode("manual");
+    setTextDraft(null); setImageDraft(null); setDraftVersion(value => value + 1);
     setOffline(Boolean(workspace.encoder_cached));
     setName("");
     setRun(null);
@@ -242,6 +247,37 @@ function App() {
     }
   }
 
+  function changeEntryMode(value) {
+    if (value === entryMode) return;
+    navigation.current += 1;
+    setEntryMode(value); setDataset(null); setError("");
+  }
+
+  async function saveTextDataset(examples) {
+    const current = navigation.current;
+    setBusy("Checking examples");
+    try {
+      const data = await post("/datasets/text", { name, examples });
+      if (current === navigation.current) receiveDataset(data, true);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
+  async function importImageZip(file) {
+    const current = navigation.current;
+    setBusy("Checking examples");
+    const form = new FormData();
+    form.append("name", name || file.name.replace(/\.zip$/i, ""));
+    form.append("archive", file);
+    try {
+      const data = await sendImages("/datasets/images/zip", form);
+      if (current === navigation.current) receiveDataset(data);
+    } finally {
+      if (current === navigation.current) setBusy("");
+    }
+  }
+
   async function upload(file) {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -262,11 +298,11 @@ function App() {
       if (current === navigation.current) setError(e.message);
     } finally {
       if (current === navigation.current) setBusy("");
-      if (fileInput.current) fileInput.current.value = "";
     }
   }
 
   async function loadExample(id) {
+    setEntryMode("import");
     const current = navigation.current;
     setBusy("Loading example");
     setError("");
@@ -618,88 +654,11 @@ function App() {
                   setOffline(Boolean(value === "image" ? workspace.image_encoder_cached : workspace.encoder_cached));
                 }}>{title}</button>)}</div>
                 <div className="workspace-grid">
-                  {inputType === "image" ? <ImageDatasetBuilder name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onInvalidate={() => setDataset(null)} /> : (
-                  <section className="panel dataset-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Your examples, ready to learn from.</h2>
-                        <p>One text and one label for each example.</p>
-                      </div>
-                      <span className="section-tag">CSV</span>
-                    </div>
-                    <label className="field-label" htmlFor="project-name">
-                      CLASSIFIER NAME
-                    </label>
-                    <input
-                      id="project-name"
-                      className="text-input"
-                      value={name}
-                      maxLength={120}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Support ticket routing"
-                    />
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept=".csv,text/csv"
-                      aria-label="Upload CSV file"
-                      className="visually-hidden"
-                      onChange={(e) => upload(e.target.files[0])}
-                    />
-                    <button
-                      className={`drop-zone ${dragging ? "dragging" : ""} ${dataset ? "has-file" : ""}`}
-                      disabled={Boolean(busy)}
-                      onClick={() => fileInput.current.click()}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragging(true);
-                      }}
-                      onDragLeave={() => setDragging(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setDragging(false);
-                        if (!busy) upload(e.dataTransfer.files[0]);
-                      }}
-                    >
-                      <span className="upload-icon">
-                        <Icon name={dataset ? "file" : "upload"} size={25} />
-                      </span>
-                      <span className="file-content">
-                        <strong>
-                          {busy ||
-                            (dataset
-                              ? dataset.filename
-                              : "Drop your dataset here")}
-                        </strong>
-                        <span>
-                          {dataset ? (
-                            <>
-                              {ready
-                                ? `${dataset.summary.messages} examples · validated`
-                                : "Choose your columns, then validate"}{" "}
-                              <span className="replace-hint">
-                                · click to replace
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              or <u>browse files</u> on your computer
-                            </>
-                          )}
-                        </span>
-                        {!dataset && (
-                          <small>CSV · up to {plan.sample_limit.toLocaleString("en-US")} samples · 5 MB · one label per text</small>
-                        )}
-                      </span>
-                      {dataset && ready && (
-                        <span
-                          className="file-check"
-                          aria-label="Dataset validated"
-                        >
-                          <Icon name="check" size={13} />
-                        </span>
-                      )}
-                    </button>
+                  {inputType === "image" ? <ImageDatasetBuilder key={`image-${draftVersion}`} draft={imageDraft} onDraftChange={setImageDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onImport={importImageZip} onInvalidate={() => setDataset(null)} mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} /> : (
+                  <TextDatasetBuilder key={`text-${draftVersion}`} draft={textDraft} onDraftChange={setTextDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit}
+                    mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} onSave={saveTextDataset} onInvalidate={() => setDataset(null)}
+                    importContent={<>
+                    <DatasetFilePicker format="CSV" filename={dataset?.filename} ready={ready} busy={Boolean(busy)} onFile={upload} onError={setError} sampleLimit={plan.sample_limit} />
                     {dataset && (
                       <>
                         <div className="subsection-heading">
@@ -795,6 +754,8 @@ function App() {
                         </div>
                       </>
                     )}
+                    </>}
+                    exampleContent={<>
                     {!dataset && (
                       <>
                         <div className="or-divider">
@@ -829,7 +790,7 @@ function App() {
                         </div>
                       </>
                     )}
-                  </section>
+                    </>} />
                   )}
                   <aside className="right-column">
                     <section className="panel summary-panel">
@@ -904,9 +865,9 @@ function App() {
                       ) : (
                         <>
                           <p className="summary-intro">
-                            {inputType === "image" ? "Two classes are enough. Add at least three independent images per class for training and evaluation; five or more are recommended. Related images count as one group." : "All you need is a text column and a label column."}
+                            {inputType === "image" ? "Two classes are enough. Add at least three independent images per class for training and evaluation; five or more are recommended. Related images count as one group." : entryMode === "manual" ? "Create at least two classes and add text samples for each. Three independent examples per class are required for training and evaluation." : "All you need is a text column and a label column."}
                           </p>
-                          {inputType !== "image" && <div className="csv-example">
+                          {inputType !== "image" && entryMode === "import" && <div className="csv-example">
                             <div>
                               <span>text</span>
                               <span>label</span>

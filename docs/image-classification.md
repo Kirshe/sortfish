@@ -5,9 +5,9 @@ Train a classifier to assign one of your labels to each image, then use it throu
 ## Build a classifier
 
 1. Open **Studio**, start a new classifier, and select **Image classification**.
-2. Give the classifier a name. Create at least two labels and add images for each label. You can move an image to another label or remove it before validation.
+2. Give the classifier a name. Choose **Add examples** to create at least two classes and add images, or **Import file** to upload a ZIP with a label CSV and its images. Text classifiers use the same entry-method choices.
 3. Give related photos of the same subject a shared related-image group. Groups stay together during evaluation. Exact duplicates are grouped automatically and cannot have conflicting labels.
-4. Select **Validate image dataset**. Review the label counts and the processed previews: these show the crop the classifier actually sees.
+4. Select **Validate image dataset** or **Validate ZIP dataset**. Review the label counts and the processed previews: these show the crop the classifier actually sees.
 5. Continue to training. The run continues in the workspace if you leave the page.
 6. Review the held-out metrics, per-label performance, confusion matrix, and mistake thumbnails. Try new files in the image playground.
 7. Under **Connect your decision model**, create a classifier API key or download either standalone bundle format.
@@ -16,11 +16,45 @@ Train a classifier to assign one of your labels to each image, then use it throu
 
 Use variation in subjects, backgrounds, lighting, and camera angles. Avoid treating many nearly identical photos as independent examples. Each prediction always chooses one training label; include representative examples of an “other” label if that is part of your task.
 
+## Import an image ZIP
+
+Choose **Import file** and select a ZIP containing exactly one UTF-8 CSV and the images it references. The CSV must have `filename,label` columns; `class` is accepted as an alias for `label`. An optional `group_id` column groups related images. Each filename is listed once and is relative to the CSV's folder, with forward slashes and matching case.
+
+For example:
+
+```text
+photos.zip
+  labels.csv
+  images/
+    cat-1.jpg
+    cat-2.jpg
+    cat-3.jpg
+    dog-1.jpg
+    dog-2.jpg
+    dog-3.jpg
+```
+
+```csv
+filename,label
+images/cat-1.jpg,cat
+images/cat-2.jpg,cat
+images/cat-3.jpg,cat
+images/dog-1.jpg,dog
+images/dog-2.jpg,dog
+images/dog-3.jpg,dog
+```
+
+The CSV and image folders may also be inside a common parent folder in the ZIP. Only images listed in the CSV become examples; unlisted files are ignored. Missing referenced files, duplicate names, conflicting labels, invalid image content, unsafe paths, links, and password-protected archives are rejected. The archive is read without extracting its paths onto the server filesystem. Normal stored or deflated ZIP compression is supported.
+
+Choose **Validate ZIP dataset** to import and validate in one step. A rejected ZIP does not leave a partial dataset. Review the same class counts and processed previews as a manually assembled image dataset, then continue to the shared training flow. The original ZIP is not needed after import. ZIPs are for dataset import; the prediction playground and public API continue to accept individual image files.
+
+ZIP uploads share the 50 MiB total request limit, including multipart overhead. The ZIP must also expand to at most 50 MiB, its CSV must be at most 5 MiB, and each referenced image must satisfy the existing image limits. The number of CSV examples must fit the workspace's server-controlled plan; Free allows 20 images. Importing a ZIP does not change the plan or the required independent examples per class.
+
 ## Files, limits, and preprocessing
 
 | Constraint | Limit |
 | --- | --- |
-| Formats | JPEG, PNG, static WebP |
+| Image formats | JPEG, PNG, static WebP |
 | Image size | 5 MiB per file |
 | Decoded dimensions | At most 16 megapixels per image |
 | Total upload or prediction request | 50 MiB, including multipart overhead |

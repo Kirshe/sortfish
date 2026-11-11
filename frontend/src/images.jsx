@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ClassEditor, DatasetFilePicker, DatasetHeader } from "./dataset-entry.jsx";
 
 export function FileThumbnail({ file }) {
   const [url, setUrl] = useState("");
@@ -11,12 +12,14 @@ export function FileThumbnail({ file }) {
   return url ? <img className="image-thumbnail" src={url} alt={file.name} /> : <span>{file.name}</span>;
 }
 
-export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onInvalidate }) {
-  const [classes, setClasses] = useState([{ id: 0, name: "Class 1" }, { id: 1, name: "Class 2" }]);
-  const [examples, setExamples] = useState([]);
+export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onImport, onInvalidate, mode, onModeChange, working, draft, onDraftChange }) {
+  const [classes, setClasses] = useState(draft?.classes || [{ id: 0, name: "Class 1" }, { id: 1, name: "Class 2" }]);
+  const [examples, setExamples] = useState(draft?.examples || []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const identity = useRef(2);
+  const [archive, setArchive] = useState(draft?.archive || null);
+  const identity = useRef(draft?.nextId || 2);
+  useEffect(() => { onDraftChange({ classes, examples, archive, nextId: identity.current }); }, [classes, examples, archive, onDraftChange]);
   function addFiles(files, labelId) {
     const additions = Array.from(files);
     setError("");
@@ -44,22 +47,26 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
+  async function importArchive() {
+    setBusy(true); setError("");
+    try { await onImport(archive); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
   return <section className="panel image-dataset-panel" aria-label="Image dataset">
-    <div className="panel-heading"><div><h2>Teach it with labeled images.</h2><p>Start with two classes and add images to each one. Five or more varied images per class are recommended.</p></div><span className="section-tag">IMAGES</span></div>
-    <label className="field-label" htmlFor="project-name">CLASSIFIER NAME</label>
-    <input id="project-name" className="text-input" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Product photo sorting" maxLength={120} />
-    <fieldset disabled={busy} className="image-labels">
-      <legend>Your classes · minimum 2</legend>
-      {classes.map(label => <div className="image-label-card" key={label.id}>
-        <label className="field-label">Label name<input className="text-input" aria-label={`Label ${label.id + 1} name`} value={label.name} onChange={event => rename(label.id, event.target.value)} maxLength={200} /></label>
-        <label className="field-label">Add images for {label.name || "this label"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { addFiles(event.target.files, label.id); event.target.value = ""; }} /></label>
-        <small>{examples.filter(item => item.labelId === label.id).length} images</small>
-        {classes.length > 2 && <button className="text-link" type="button" onClick={() => {
-          onInvalidate(); setExamples(current => current.filter(item => item.labelId !== label.id)); setClasses(current => current.filter(item => item.id !== label.id));
-        }}>Remove label</button>}
-      </div>)}
-      <button type="button" className="button secondary small" onClick={() => { onInvalidate(); setClasses(current => [...current, { id: identity.current++, name: `Class ${current.length + 1}` }]); }}>Add label</button>
-    </fieldset>
+    <DatasetHeader inputType="image" name={name} setName={setName} mode={mode} onModeChange={value => { setError(""); onModeChange(value); }} busy={busy || working} />
+    {mode === "import" ? <>
+      <DatasetFilePicker format="ZIP" filename={archive?.name} ready={Boolean(dataset?.summary)} busy={busy || working} sampleLimit={sampleLimit} onError={setError} onFile={file => { setArchive(file); setError(""); onInvalidate(); }} />
+      <p className="mapping-note">Include one CSV with <code>filename,label</code> columns and the image files it lists. Paths are relative to the CSV. An optional <code>group_id</code> keeps related images together. Only listed images are imported.</p>
+      <pre className="dataset-format-example">{"filename,label\nimages/cat.jpg,cat\nimages/dog.jpg,dog"}</pre>
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      <button className="button primary" disabled={!archive || busy || working} onClick={importArchive}>{busy ? "Checking examples…" : "Validate ZIP dataset"}</button>
+    </> : <>
+    <ClassEditor classes={classes} disabled={busy || working} countFor={id => examples.filter(item => item.labelId === id).length} onRename={rename}
+      onRemove={id => { onInvalidate(); setExamples(current => current.filter(item => item.labelId !== id)); setClasses(current => current.filter(item => item.id !== id)); }}
+      onAdd={() => { onInvalidate(); setClasses(current => [...current, { id: identity.current++, name: `Class ${current.length + 1}` }]); }}>
+      {label => <label className="field-label">Add images for {label.name || "this label"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { addFiles(event.target.files, label.id); event.target.value = ""; }} /></label>}
+    </ClassEditor>
     <p className="muted fine-print">JPEG, PNG, static WebP · 5 MiB per image · 16 megapixels · 50 MiB per upload · up to {sampleLimit} images. Related photos of the same subject should share a group.</p>
     <div className="image-grid">{examples.map(item => <div className="image-example" key={item.id}>
       <FileThumbnail file={item.file} />
@@ -70,6 +77,7 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     </div>)}</div>
     {error && <p className="inline-error" role="alert">{error}</p>}
     <button className="button primary" disabled={busy || examples.length === 0 || !name.trim()} onClick={save}>{busy ? "Checking images…" : "Validate image dataset"}</button>
+    </>}
     {dataset?.input_type === "image" && <><h3>What your classifier sees</h3><p className="muted fine-print">Images are oriented, resized, and center-cropped. These previews show the exact crop used for training and prediction.</p><div className="image-grid">{dataset.preview.map(image => <figure className="image-example" key={image.id}><img className="image-thumbnail" src={image.url} alt={`${image.label}: ${image.id}`} loading="lazy" /><figcaption>{image.label}</figcaption></figure>)}</div></>}
   </section>;
 }

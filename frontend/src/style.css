@@ -1,5 +1,16 @@
 /* Studio: a wide canvas, cobalt accents, and one clear workflow. */
 .modality-tabs { margin: 0 0 22px; }
+.dataset-entry-tabs { margin: 22px 0; }
+.text-samples { display: grid; gap: 14px; margin: 18px 0; }
+.text-example { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.text-example .field-label { display: grid; gap: 8px; }
+.sample-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sample-fields select { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.dataset-format-example { overflow-x: auto; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #f7f8fc; font-size: 12px; line-height: 1.8; }
+.text-dataset-panel { min-width: 0; }
+.text-dataset-panel > h3 { margin-top: 24px; }
+.class-card .button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 600px) { .sample-fields { grid-template-columns: 1fr; } }
 .image-labels { border: 0; padding: 0; margin: 24px 0; min-width: 0; }
 .image-labels legend { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
 .image-label-card { border: 1px solid var(--line); border-radius: 9px; padding: 16px; margin-bottom: 12px; display: grid; gap: 12px; }

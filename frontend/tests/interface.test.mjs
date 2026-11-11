@@ -154,6 +154,8 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
     throw new Error(url);
   });
   try {
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    ui.button("Import file").click();
     await waitFor(() => ui.document.querySelector(".drop-zone"));
     assert.equal(ui.document.querySelector(".sidebar"), null);
     assert.match(ui.document.querySelector("h1").textContent, /Teach it your/);
@@ -376,7 +378,7 @@ test("homepage explains the product, has tiered pricing, and opens Studio", asyn
     ui.document.querySelector('button[aria-label="Try shipping example"]').click();
     await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Shipping"));
     ui.document.querySelector('.home-hero a[href="/studio"]').click();
-    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     assert.equal(ui.dom.window.location.pathname, "/studio");
     assert.match(ui.document.querySelector(".plan-banner").textContent, /Free plan.*20 samples per dataset/);
     assert.ok(ui.document.querySelector('a[href="/#pricing"]'));
@@ -389,6 +391,8 @@ test("Studio explains oversized uploads and keeps the user at the upload step", 
     ? { runs: [], models: [], plan: { id: "free", name: "Free", sample_limit: 20 } }
     : { error: "Free allows up to 20 samples per dataset. This dataset has 21 samples. Compare plans for larger datasets." });
   try {
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    ui.button("Import file").click();
     await waitFor(() => ui.document.querySelector(".drop-zone"));
     const field = ui.document.querySelector('input[type="file"]');
     Object.defineProperty(field, "files", { value: [{ name: "large.csv", size: 200, text: async () => "text,label\nToo many rows,example" }] });
@@ -428,7 +432,7 @@ test("image labels, multipart upload, training, image playground, and applicable
     throw new Error(url);
   });
   try {
-    await waitFor(() => ui.document.querySelector(".drop-zone"));
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     ui.button("Image classification").click();
     await waitFor(() => ui.document.querySelector(".image-dataset-panel"));
     assert.equal(ui.document.querySelectorAll(".image-label-card").length, 2);
@@ -480,5 +484,80 @@ test("API examples default existing saved classifiers to text after viewing imag
     selects[0].dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
     await waitFor(() => ui.document.querySelector('#quickstart code').textContent.includes("/v1/systemone"));
     assert.ok(!ui.document.querySelector('#quickstart code').textContent.includes("images=@"));
+  } finally { ui.dom.window.close(); }
+});
+
+test("manual text uses the same class editor, validates samples, and continues to training", async () => {
+  const manual = {
+    ...dataset, input_type: "text", filename: "manual-examples.csv", name: "Manual routing", columns: ["text", "label", "group_id"],
+    preview: [{ text: 'A comma, a "quote"\nand a newline', label: "billing" }],
+    summary: { ...summary, messages: 6, seed_groups: 6, labels: ["billing", "shipping"], messages_by_label: { billing: 3, shipping: 3 }, mapping: { text: "text", label: "label", group_id: "group_id" } },
+  };
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/workspace") return { runs: [], models: [] };
+    if (url === "/api/datasets/text") {
+      assert.equal(payload.name, "Manual routing");
+      assert.equal(payload.examples.length, 6);
+      assert.equal(payload.examples[0].text, 'A comma, a "quote"\nand a newline');
+      assert.deepEqual(payload.examples.map(row => row.label), ["billing", "billing", "billing", "shipping", "shipping", "shipping"]);
+      return manual;
+    }
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    assert.equal(ui.button("Add examples").getAttribute("aria-pressed"), "true");
+    assert.equal(ui.document.querySelectorAll(".class-card").length, 2);
+    ui.input("#project-name", "Manual routing");
+    ui.input('[aria-label="Label 1 name"]', "billing");
+    ui.input('[aria-label="Label 2 name"]', "shipping");
+    for (let index = 0; index < 6; index++) {
+      ui.button(`Add text sample for ${index < 3 ? "billing" : "shipping"}`).click();
+      await waitFor(() => ui.document.querySelectorAll(".text-example").length === index + 1);
+      ui.input(`[aria-label="Text sample ${index + 1}"]`, index === 0 ? 'A comma, a "quote"\nand a newline' : `Independent example ${index}`);
+    }
+    ui.button("Validate text dataset").click();
+    await waitFor(() => ui.document.querySelector(".ready-note"));
+    assert.equal(ui.document.querySelector(".mapping-grid"), null);
+    assert.match(ui.document.querySelector(".preview-table").textContent, /a newline/);
+    ui.input('[aria-label="Text sample 1"]', "Changed after validation");
+    await waitFor(() => !ui.document.querySelector(".ready-note"));
+    assert.ok(ui.button("Continue to training").disabled);
+  } finally { ui.dom.window.close(); }
+});
+
+test("text and image imports share the entry controls and ZIP validation shows image previews", async () => {
+  const imported = {
+    ...dataset, input_type: "image", name: "Photos", columns: [],
+    preview: [{ id: "image-1", label: "cat", url: "/api/datasets/dataset-1/images/image-1" }],
+    summary: { ...summary, labels: ["cat", "dog"], mapping: {} },
+  };
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/workspace") return { runs: [], models: [] };
+    if (url === "/api/datasets/images/zip") {
+      assert.equal(payload.get("archive").name, "Photos.zip");
+      assert.equal(payload.get("name"), "Photos");
+      assert.equal(payload.getAll("images").length, 0);
+      return imported;
+    }
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    ui.button("Import file").click();
+    await waitFor(() => ui.document.querySelector('[aria-label="Upload CSV file"]'));
+    ui.button("Image classification").click();
+    await waitFor(() => ui.document.querySelector('[aria-label="Upload ZIP file"]'));
+    assert.equal(ui.button("Import file").getAttribute("aria-pressed"), "true");
+    assert.match(ui.document.body.textContent, /filename,label/);
+    const field = ui.document.querySelector('[aria-label="Upload ZIP file"]');
+    Object.defineProperty(field, "files", { value: [new ui.dom.window.File(["ZIP fixture"], "Photos.zip", { type: "application/zip" })] });
+    field.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));
+    await waitFor(() => !ui.button("Validate ZIP dataset").disabled);
+    ui.button("Validate ZIP dataset").click();
+    await waitFor(() => ui.document.querySelector(".ready-note"));
+    assert.ok(ui.document.querySelector('img[src="/api/datasets/dataset-1/images/image-1"]'));
+    ui.button("Continue to training").click();
+    await waitFor(() => ui.document.querySelector(".training-summary"));
   } finally { ui.dom.window.close(); }
 });

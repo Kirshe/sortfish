@@ -12,7 +12,7 @@ The product includes classifier training, evaluation, a hosted prediction API wi
 
 ## How the Free limit works
 
-A sample is one labeled image or one CSV record containing text and a label. Each dataset contains one input type. Image datasets have additional per-file and request limits; see [image classification](image-classification.md). The header and empty lines do not count. A quoted field can contain line breaks without becoming multiple samples.
+A sample is one labeled image or one CSV record containing text and a label. Each dataset contains one input type. Manual text samples and image rows imported from a ZIP count just like other examples; importing files does not bypass the sample limit. Image datasets have additional per-file and request limits; see [image classification](image-classification.md). The header and empty lines do not count. A quoted field can contain line breaks without becoming multiple samples.
 
 Free accepts datasets containing up to 20 samples. A 21-sample dataset is rejected with an explanation and a link to pricing. The service does not truncate an oversized upload, and rejected uploads are not saved. The limit is per dataset, rather than a combined workspace total.
 

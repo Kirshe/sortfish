@@ -1,5 +1,7 @@
 // Run against a local server: npm run test:e2e
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -29,6 +31,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("link", { name: "Build your first classifier" }).click();
   await page.waitForURL("**/studio");
+  await page.getByRole("button", { name: "Import file", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "twenty-one-samples.csv", mimeType: "text/csv",
     buffer: Buffer.from(["text,label", ...Array.from({ length: 21 }, (_, i) => `Example ${i},${i % 2 ? "billing" : "shipping"}`)].join("\n")),
@@ -128,9 +131,79 @@ try {
   const imageDownload = page.waitForEvent("download", { timeout: 180000 });
   await page.getByRole("link", { name: "Download ONNX bundle", exact: true }).click();
   assert.match((await imageDownload).suggestedFilename(), /-onnx.zip$/);
+
+  // Both input types now expose the same manual/import choices.
+  await page.getByRole("button", { name: "New classifier", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  assert.equal(await page.locator(".class-card").count(), 2);
+  assert.equal(await page.locator(".text-example").count(), 0, "New classifier retained old drafts");
+  await page.locator("#project-name").fill("Browser manual text");
+  await page.getByRole("textbox", { name: "Label 1 name", exact: true }).fill("billing");
+  await page.getByRole("textbox", { name: "Label 2 name", exact: true }).fill("shipping");
+  const manual = [
+    ["billing", "Please send an invoice for my purchase."], ["billing", "The invoice has the wrong billing address."],
+    ["billing", "Why was my payment charged twice?"], ["billing", "I need a receipt for this payment."],
+    ["shipping", "Where is my parcel being shipped?"], ["shipping", "My delivery has not arrived yet."],
+    ["shipping", "Can I change the delivery address?"], ["shipping", "Please share the parcel tracking number."],
+  ];
+  for (const [index, [label, text]] of manual.entries()) {
+    await page.getByRole("button", { name: `Add text sample for ${label}`, exact: true }).click();
+    await page.getByRole("textbox", { name: `Text sample ${index + 1}`, exact: true }).fill(text);
+  }
+  await page.getByRole("button", { name: "Validate text dataset", exact: true }).click();
+  await page.getByText("Validated and ready to train").waitFor();
+  assert.equal(await page.locator(".mapping-grid").count(), 0);
+  await page.screenshot({ path: "test-results/manual-text-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/manual-text-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "Manual text overflows on mobile");
+  await page.getByRole("button", { name: "Continue to training", exact: true }).click();
+  await page.locator(".training-summary").waitFor();
+  await page.locator(".steps .step").nth(0).click();
+  assert.equal(await page.getByRole("textbox", { name: "Text sample 1", exact: true }).inputValue(), manual[0][1], "Returning from training lost the draft");
+  await page.getByRole("button", { name: "Continue to training", exact: true }).click();
+  await page.getByRole("button", { name: "Train classifier", exact: true }).click();
+  await page.getByText("Ready for predictions").waitFor({ timeout: 120000 });
+  await page.locator("#prediction-text").fill("Please send an invoice.");
+  await page.getByRole("button", { name: "Classify text", exact: true }).click();
+  await page.locator(".prediction-result").waitFor();
+  assert.equal(await page.locator(".score-row").count(), 2);
+
+  await page.getByRole("button", { name: "New classifier", exact: true }).click();
+  await page.getByRole("button", { name: "Image classification", exact: true }).click();
+  await page.getByRole("button", { name: "Import file", exact: true }).click();
+  await page.locator("#project-name").fill("Browser ZIP images");
+  await page.getByLabel("Upload ZIP file", { exact: true }).setInputFiles({ name: "broken.zip", mimeType: "application/zip", buffer: Buffer.from("not an archive") });
+  await page.getByRole("button", { name: "Validate ZIP dataset", exact: true }).click();
+  await page.getByRole("alert").filter({ hasText: "corrupt" }).waitFor();
+  const zipProgram = `import base64,csv,io,json,sys,zipfile
+images=json.loads(sys.argv[1]); output=io.BytesIO(); manifest=io.StringIO(); writer=csv.writer(manifest); writer.writerow(['filename','label'])
+with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
+ for i,image in enumerate(images):
+  filename='images/photo-'+str(i)+'.png'; archive.writestr('photos/'+filename,base64.b64decode(image)); writer.writerow([filename,'Red' if i<5 else 'Blue'])
+ archive.writestr('photos/labels.csv',manifest.getvalue())
+print(base64.b64encode(output.getvalue()).decode())`;
+  const zipped = spawnSync(process.env.EASY_CLASSIFIERS_PYTHON || resolve("../.venv/bin/python"), ["-c", zipProgram, JSON.stringify(pictures)], { encoding: "utf8" });
+  assert.equal(zipped.status, 0, zipped.stderr);
+  await page.getByLabel("Upload ZIP file", { exact: true }).setInputFiles({ name: "photos.zip", mimeType: "application/zip", buffer: Buffer.from(zipped.stdout.trim(), "base64") });
+  await page.getByRole("button", { name: "Validate ZIP dataset", exact: true }).click();
+  await page.getByText("Validated and ready to train").waitFor();
+  assert.equal(await page.locator('.image-example img[src^="/api/"]').count(), 10);
+  await page.screenshot({ path: "test-results/zip-images-mobile.png", fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "ZIP import overflows on mobile");
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.screenshot({ path: "test-results/zip-images-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Continue to training", exact: true }).click();
+  await page.getByRole("button", { name: "Train classifier", exact: true }).click();
+  await page.getByRole("region", { name: "Image playground", exact: true }).waitFor({ timeout: 120000 });
+  await page.locator('.playground-panel input[type="file"]').setInputFiles({ name: "new.png", mimeType: "image/png", buffer: Buffer.from(pictures[0], "base64") });
+  await page.getByRole("button", { name: "Classify images", exact: true }).click();
+  await page.locator(".prediction-result").waitFor({ timeout: 60000 });
+  assert.equal(await page.locator(".score-row").count(), 2);
+
   assert.deepEqual(errors, [], "Browser reported JavaScript errors");
   console.log(
-    "Passed: text and image upload, train, evaluate, predict, export, reload, and mobile layout.",
+    "Passed: manual text and images, CSV and ZIP imports, validation retries, draft retention, training, prediction, exports, and mobile layout.",
   );
 } finally {
   await browser.close();

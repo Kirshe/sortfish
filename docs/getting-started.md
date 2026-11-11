@@ -15,13 +15,17 @@ After the initial setup, use `./run.sh` to rebuild the frontend and start the se
 
 Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 
-1. Select **Text classification** and upload a UTF-8 CSV with text and label columns, or try an included dataset. For labeled photos, select **Image classification** and follow the [image workflow](image-classification.md).
-2. Map the columns and validate the examples.
+1. Select **Text classification** or **Image classification**. Both builders offer **Add examples** and **Import file**.
+2. Add classes and labeled examples by hand, or import a text CSV or an image ZIP. Map CSV columns if needed, validate the examples, and review the dataset summary. See the [image workflow](image-classification.md) for ZIP layout and image previews.
 3. Train the classifier. Training settings are chosen automatically.
 4. Review per-label performance, the confusion matrix, and mistakes. Try new texts.
 5. Create a classifier API key or download a complete export under **Connect your decision model**.
 
 Each text has one label. Labels are discovered from your data. Optional `id` and `group_id` columns retain identities and keep related examples together during evaluation. Exact duplicate texts share a group automatically. Each label needs at least three independent groups for the default split; this is a minimum to run training, not enough to establish reliable quality.
+
+To enter text manually, name at least two classes, choose **Add text sample** for each class, and type your examples into the sample cards. You can edit a sample, change its label, remove it, or assign a related-sample group. Choose **Validate text dataset**, review the counts and examples, then continue to training. Quoted text, commas, Unicode, and line breaks are preserved. Editing a validated sample requires validating again. The same dataset rules and server-controlled sample limits apply to manual entries and CSV imports.
+
+To import text, choose **Import file** and upload a UTF-8 CSV, then select its text and label columns and validate. Included examples remain available from either entry method. The training, evaluation, playground, API-key, and download steps are shared across entry methods.
 
 Use category labels for routing, two outcomes for yes/no checks, or ordered labels for scoring. Each classifier learns one decision task from your examples.
 

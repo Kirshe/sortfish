@@ -183,6 +183,16 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         result = await run_in_threadpool(workspace.upload_images, fields.get("name", ""), images, manifest)
         return JSONResponse(result, status_code=201)
 
+    async def upload_text_examples(request):
+        data = await body(request)
+        result = await run_in_threadpool(workspace.upload_text_examples, data.get("name"), data.get("examples"))
+        return JSONResponse(result, status_code=201)
+
+    async def upload_image_archive(request):
+        files, fields = await read_image_upload(request, 1, archive=True)
+        result = await run_in_threadpool(workspace.upload_image_archive, fields.get("name", ""), files[0])
+        return JSONResponse(result, status_code=201)
+
     async def image_preview(request):
         params = request.path_params
         run = "model_id" in params
@@ -391,6 +401,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
         Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),
         Route("/api/datasets/images", upload_images, methods=["POST"]),
+        Route("/api/datasets/text", upload_text_examples, methods=["POST"]),
+        Route("/api/datasets/images/zip", upload_image_archive, methods=["POST"]),
         Route("/api/datasets/{dataset_id}/images/{image_id}", image_preview),
         Route("/api/models/{model_id}/images/{image_id}", image_preview),
         Route("/api/examples/{example_id}", example, methods=["POST"]),

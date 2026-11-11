@@ -32,7 +32,9 @@ Hosted deployments require a workspace access token for all `/api/` routes excep
 | GET / POST / DELETE | `/api/session` | Read auth status, sign in, or revoke the browser session. |
 | GET | `/api/workspace` | Runs, included classifiers, configuration, and examples. |
 | POST | `/api/datasets` | Upload `{name, filename, csv}` for text. |
+| POST | `/api/datasets/text` | Validate and save manual `{name, examples: [{text, label, group_id?}]}` using normal CSV validation and grouping. |
 | POST | `/api/datasets/images` | Upload multipart name, JSON manifest (label and optional group_id per image), and repeated images files. Validates the complete dataset. |
+| POST | `/api/datasets/images/zip` | Upload multipart `name` and one `archive` ZIP containing a label CSV and images. Reads entries without path extraction and reuses normal image validation. |
 | GET | `/api/datasets/{dataset_id}/images/{image_id}` | Authenticated processed image preview. |
 | GET | `/api/models/{model_id}/images/{image_id}` | Authenticated run-snapshot image preview for mistake review. |
 | GET | `/api/datasets/{id}` | Dataset and validation summary. |
