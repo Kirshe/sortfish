@@ -173,6 +173,10 @@ if __name__ == "__main__":
 
 class PlanApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        async def heartbeat():
+            while True:
+                await asyncio.sleep(0.01)
+        self.heartbeat = asyncio.create_task(heartbeat())
         from test_plans import csv_samples
         self.csv_samples = csv_samples
         self.temp = tempfile.TemporaryDirectory()
@@ -181,6 +185,7 @@ class PlanApiTests(unittest.IsolatedAsyncioTestCase):
         self.admin = {"Authorization": "Bearer test-" + "x" * 40}
 
     async def asyncTearDown(self):
+        self.heartbeat.cancel()
         await self.client.aclose()
         self.temp.cleanup()
 

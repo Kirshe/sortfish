@@ -24,7 +24,7 @@ ROWS = "https://datasets-server.huggingface.co/rows?dataset=timm%2Foxford-iiit-p
 def prepare(output):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    with urlopen(Request(ROWS, headers={"User-Agent": "sorteazy-image-flow-test/1.0"}), timeout=45) as response:
+    with urlopen(Request(ROWS, headers={"User-Agent": "sortfish-image-flow-test/1.0"}), timeout=45) as response:
         data = json.load(response)
     features = {feature["name"]: feature["type"] for feature in data["features"]}
     classes = features["label_cat_dog"]["names"]
@@ -49,7 +49,7 @@ def prepare(output):
         if not path.is_file():
             if not item["url"].startswith("https://"):
                 raise ValueError("Expected an HTTPS image URL")
-            with urlopen(Request(item["url"], headers={"User-Agent": "sorteazy-image-flow-test/1.0"}), timeout=45) as response:
+            with urlopen(Request(item["url"], headers={"User-Agent": "sortfish-image-flow-test/1.0"}), timeout=45) as response:
                 content = response.read(MAX_IMAGE_BYTES + 1)
             decode_image(content)
             path.write_bytes(content)

@@ -35,6 +35,7 @@ from .image_processing import (MAX_IMAGE_BYTES, MAX_REQUEST_BYTES, MAX_IMAGE_PIX
                                MAX_IMAGE_BATCH, processed_image)
 from .image_uploads import read_image_upload
 from .workspace import EXAMPLES, ROOT, Workspace
+from .example_catalog import INCLUDED_MODELS, LEGACY_MODELS
 
 
 def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_worker=True, admin_token=None):
@@ -100,8 +101,11 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return data
 
     def model_folder(model_id):
-        if model_id == "example-classifier":
-            return ROOT / "artifacts/credit-debit/modernbert"
+        included = INCLUDED_MODELS.get(model_id) or LEGACY_MODELS.get(model_id)
+        if included:
+            if not (included["folder"] / "model.json").is_file():
+                raise KeyError("Example classifier not found")
+            return included["folder"]
         run = workspace.run(model_id)
         if run["settings"].get("features") not in {"modernbert", "dinov2"}:
             raise HTTPException(410, "This older classifier has been retired. Train a new classifier.")
@@ -112,11 +116,12 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
     def metadata(model_id):
         folder = model_folder(model_id)
         artifact = json.loads((folder / "model.json").read_text())
+        included = INCLUDED_MODELS.get(model_id) or LEGACY_MODELS.get(model_id)
         release_date = (datetime.fromtimestamp((folder / "model.json").stat().st_mtime, timezone.utc).date().isoformat()
-                        if model_id == "example-classifier" else workspace.run(model_id)["created_at"][:10])
+                        if included else workspace.run(model_id)["created_at"][:10])
         image_input = artifact.get("input_type", "text") == "image"
-        result = {"id": model_id, "name": "Credit & debit SMS" if model_id == "example-classifier" else workspace.run(model_id)["name"],
-                  "description": f"Custom {'image' if image_input else 'text'} classifier trained on labeled examples.", "release_date": release_date,
+        result = {"id": model_id, "name": included["name"] if included else workspace.run(model_id)["name"],
+                  "description": included["description"] if included else f"Custom {'image' if image_input else 'text'} classifier trained on labeled examples.", "release_date": release_date,
                   "input_type": "image" if image_input else "text", "labels": artifact["labels"], "status": "ready",
                   "max_batch_size": MAX_IMAGE_BATCH if image_input else 100, "endpoint": f"/v1/models/{model_id}/predict"}
         if image_input:
@@ -131,6 +136,14 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
 
     async def plans(request):
         return JSONResponse({"plans": list(PLANS.values()), "billing_available": False})
+
+    async def example_photo(request):
+        # Only shipped, attributed demonstration photos are public. Workspace
+        # datasets and their image previews keep their existing authentication.
+        filename = request.path_params["filename"]
+        if filename not in {"goldfish-1.jpg", "clownfish-1.jpg"}:
+            raise KeyError("Example image not found")
+        return FileResponse(ROOT / "examples/fish-images/images" / filename, media_type="image/jpeg")
 
     def is_admin(request):
         if not admin_token:
@@ -157,15 +170,15 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return response
 
     async def index(request):
-        models = []
-        if (ROOT / "artifacts/credit-debit/modernbert/model.json").is_file():
-            models.append({**metadata("example-classifier"), "example": True})
+        models = [{**metadata(model_id), "example": True} for model_id, item in INCLUDED_MODELS.items()
+                  if (item["folder"] / "model.json").is_file()]
         return JSONResponse({"runs": workspace.runs(), "models": models,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
                              "image_encoder_cached": (cache_dir / "huggingface/models--facebook--dinov2-small/snapshots").is_dir(),
                              "hosted": bool(admin_token), "rate_limit": rate_limit,
                              "plan": workspace.plan,
-                             "examples": [{"id": key, "name": value[0]} for key, value in EXAMPLES.items()]})
+                             "examples": [{"id": key, **{field: value[field] for field in ("name", "input_type", "samples", "label_count")}}
+                                          for key, value in EXAMPLES.items()]})
 
     async def upload(request):
         data = await body(request)
@@ -208,13 +221,8 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return Response(await run_in_threadpool(render), media_type="image/png")
 
     async def example(request):
-        example_id = request.path_params["example_id"]
-        if example_id not in EXAMPLES:
-            raise KeyError("Example not found")
-        name, path = EXAMPLES[example_id]
-        dataset = workspace.upload(name, path.name, path.read_text(encoding="utf-8"))
-        mapping = {key: key for key in ["text", "label", "id", "group_id"] if key in dataset["columns"]}
-        return JSONResponse(workspace.validate(dataset["id"], mapping), status_code=201)
+        dataset = await run_in_threadpool(workspace.load_example, request.path_params["example_id"])
+        return JSONResponse(dataset, status_code=201)
 
     async def dataset(request):
         return JSONResponse(workspace.dataset(request.path_params["dataset_id"]))
@@ -397,6 +405,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse(value, status_code=status, headers=exc.headers if isinstance(exc, HTTPException) else None)
 
     routes = [
+        Route("/example-images/{filename}", example_photo),
         Route("/api/health", health), Route("/api/plans", plans),
         Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
         Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),

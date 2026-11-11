@@ -1,0 +1,239 @@
+{
+  "input_type": "image",
+  "features": "dinov2",
+  "encoder": {
+    "kind": "dinov2",
+    "model_id": "facebook/dinov2-small",
+    "revision": "ed25f3a31f01632728cabb09d1542f84ab7b0056",
+    "local_fingerprint": null,
+    "pooling": "cls",
+    "normalize": "l2",
+    "dimension": 384,
+    "dtype": "float32",
+    "extraction_version": 1,
+    "preprocessing": {
+      "version": 1,
+      "shortest_edge": 256,
+      "crop_size": 224,
+      "resample": "bicubic",
+      "orientation": "exif",
+      "color": "rgb",
+      "alpha_background": [
+        255,
+        255,
+        255
+      ],
+      "rescale": 0.00392156862745098,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "max_bytes": 5242880,
+      "max_pixels": 16000000,
+      "max_resize_pixels": 16000000
+    },
+    "software": {
+      "torch": "2.14.0+cpu",
+      "transformers": "5.17.0",
+      "pillow": "12.3.0",
+      "numpy": "2.5.4"
+    }
+  },
+  "train": {
+    "messages": 12,
+    "seed_groups": 12,
+    "messages_by_label": {
+      "goldfish": 6,
+      "clownfish": 6
+    },
+    "seed_groups_by_label": {
+      "goldfish": 6,
+      "clownfish": 6
+    }
+  },
+  "test": {
+    "messages": 4,
+    "seed_groups": 4,
+    "messages_by_label": {
+      "goldfish": 2,
+      "clownfish": 2
+    },
+    "seed_groups_by_label": {
+      "goldfish": 2,
+      "clownfish": 2
+    }
+  },
+  "selected_l2": 1.0,
+  "validation": [
+    {
+      "l2": 1.0,
+      "fold_seed_macro_f1": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 1.0
+    },
+    {
+      "l2": 0.1,
+      "fold_seed_macro_f1": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 1.0
+    },
+    {
+      "l2": 0.01,
+      "fold_seed_macro_f1": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 1.0
+    },
+    {
+      "l2": 0.001,
+      "fold_seed_macro_f1": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 1.0
+    },
+    {
+      "l2": 0.0001,
+      "fold_seed_macro_f1": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 1.0
+    }
+  ],
+  "labels": [
+    "clownfish",
+    "goldfish"
+  ],
+  "message_metrics": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class": {
+      "clownfish": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "goldfish": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "clownfish",
+        "goldfish"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  },
+  "seed_metrics": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class": {
+      "clownfish": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "goldfish": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "clownfish",
+        "goldfish"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  },
+  "majority_baseline_seed_metrics": {
+    "accuracy": 0.5,
+    "macro_f1": 0.3333333333333333,
+    "per_class": {
+      "clownfish": {
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "goldfish": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "clownfish",
+        "goldfish"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ]
+    }
+  },
+  "incorrect_predictions": [],
+  "limitations": [
+    "Small holdouts can give uncertain estimates of performance.",
+    "Group related images together.",
+    "Predictions always choose a training label; scores are not calibrated.",
+    "Included demonstration dataset; not a production benchmark or fish identification guide."
+  ]
+}

@@ -1,0 +1,19 @@
+id,text,label,group_id
+feeding-1,How much food should I give my goldfish each day?,feeding,feeding-1
+feeding-2,My clownfish ignores the pellets but eats frozen food.,feeding,feeding-2
+feeding-3,Can I offer peas as an occasional fish treat?,feeding,feeding-3
+feeding-4,Should young fish have smaller meals more often?,feeding,feeding-4
+feeding-5,Which flakes are suitable for the fish in this aquarium?,feeding,feeding-5
+feeding-6,I need a feeding schedule while I am away for the weekend.,feeding,feeding-6
+water-1,The aquarium water test shows ammonia this morning.,water_quality,water-1
+water-2,How do I check the pH of my fish tank?,water_quality,water-2
+water-3,The nitrate reading has risen since the last water change.,water_quality,water-3
+water-4,Should I test the tap water for chlorine before adding it?,water_quality,water-4
+water-5,My marine tank has a different salinity reading today.,water_quality,water-5
+water-6,The water looks cloudy and I want to test its chemistry.,water_quality,water-6
+setup-1,What size aquarium should I buy for these fish?,tank_setup,setup-1
+setup-2,I need help choosing a filter for my new tank.,tank_setup,setup-2
+setup-3,Where should I position the aquarium heater?,tank_setup,setup-3
+setup-4,Can I add rocks and hiding places to this fish habitat?,tank_setup,setup-4
+setup-5,Which light fixture fits a planted aquarium?,tank_setup,setup-5
+setup-6,I am setting up an air pump and need to connect the tubing.,tank_setup,setup-6

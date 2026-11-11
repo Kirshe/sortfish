@@ -1,0 +1,5 @@
+id,label,group_id,image_sha256,prediction,correct,p_clownfish,p_goldfish
+image-4,goldfish,user:goldfish-source-4,9b92e69eedf8cd423aa4e2a32efaeb7ef407c3fa3858145efb80632504845ac6,goldfish,True,0.4782864861405377,0.5217135138594623
+image-8,goldfish,user:goldfish-source-8,488ecf301fb10ea20284183c104b623723826c0a66f49ff14a8cd719fd6bce7c,goldfish,True,0.47632962570450965,0.5236703742954903
+image-12,clownfish,user:clownfish-source-4,3e65689cc89315d23a3b07ad3f1ab6c51d0873bc6befd9b462391ebf088098e2,clownfish,True,0.5328595344868228,0.46714046551317717
+image-13,clownfish,user:clownfish-source-5,90aaf81d4698a9487da72eb3582b93f4aca6ebafaf1df66b098908ad7890e722,clownfish,True,0.5291570881539203,0.47084291184607974

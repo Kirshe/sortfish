@@ -1,0 +1,7 @@
+id,text,label,group_id,prediction,correct,p_feeding,p_tank_setup,p_water_quality
+feeding-2,My clownfish ignores the pellets but eats frozen food.,feeding,feeding-2,feeding,True,0.3410911611936308,0.32871269794031494,0.33019614086605437
+feeding-4,Should young fish have smaller meals more often?,feeding,feeding-4,feeding,True,0.34645573386067136,0.3282907688362214,0.32525349730310715
+water-2,How do I check the pH of my fish tank?,water_quality,water-2,water_quality,True,0.33001583591301725,0.3325764170319186,0.3374077470550641
+water-4,Should I test the tap water for chlorine before adding it?,water_quality,water-4,water_quality,True,0.3275849104327604,0.33199703522440005,0.34041805434283945
+setup-1,What size aquarium should I buy for these fish?,tank_setup,setup-1,tank_setup,True,0.33523396728697896,0.33898006545669385,0.3257859672563272
+setup-4,Can I add rocks and hiding places to this fish habitat?,tank_setup,setup-4,feeding,False,0.33596272302925856,0.3355175928975943,0.3285196840731471

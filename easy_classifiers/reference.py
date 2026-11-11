@@ -7,7 +7,7 @@ def openapi_document(rate_limit=60):
     responses["429"] = {**error, "headers": {"Retry-After": {"schema": {"type": "integer"}, "description": "Seconds before retrying"}}}
     parameter = {"name": "model_id", "in": "path", "required": True, "schema": {"type": "string"}}
     document = {
-        "openapi": "3.1.0", "info": {"title": "sorteazy Decision API", "version": "1.2.0",
+        "openapi": "3.1.0", "info": {"title": "sortfish Decision API", "version": "1.2.0",
             "description": f"Call custom decision models using model-scoped API keys. Limit: {rate_limit} requests per key per minute. "
                            "Text prediction batches contain 1–100 nonempty texts; text request bodies are limited to 256 KB. "
                            "Token limits vary by classifier. Oversized inputs are rejected without truncation. "

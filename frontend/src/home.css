@@ -236,3 +236,6 @@
   .home-proof-strip > div { flex-direction: column; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .home *, .home *::before, .home *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+.home-example-photo img { display: block; width: 100%; height: 172px; object-fit: cover; border-radius: 7px; margin-top: 10px; }
+.home-photo-credit { display: block; font-size: 9px; color: var(--muted); margin-top: 6px; }

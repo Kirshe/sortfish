@@ -1,6 +1,6 @@
 # Plans and pricing
 
-The homepage at `/` introduces sorteazy and includes pricing at `/#pricing`. `/pricing` also opens that section. Studio lives at `/studio`.
+The homepage at `/` introduces sortfish and includes pricing at `/#pricing`. `/pricing` also opens that section. Studio lives at `/studio`.
 
 | Plan | Monthly price (USD) | Samples per dataset | Availability |
 | --- | ---: | ---: | --- |
@@ -18,7 +18,7 @@ Free accepts datasets containing up to 20 samples. A 21-sample dataset is reject
 
 The server enforces the limit when uploading, validating datasets, and starting training from an existing dataset. Changing a plan field in a browser request cannot increase the limit. Saved datasets that exceed the current plan remain readable, but cannot be revalidated or used to start another training run until the operator configures a sufficient plan or the user uploads a smaller dataset.
 
-The support-ticket example has 18 samples and fits Free. The banking example has 99 and requires a higher plan. Minimum examples per label and independent grouping requirements still apply; see [getting started](getting-started.md) and [evaluation](evaluation.md).
+The fish image example has 16 samples, and the fish-care text and support-ticket examples each have 18; all fit Free. The banking example has 99 and requires a higher plan. Minimum examples per label and independent grouping requirements still apply; see [getting started](getting-started.md) and [evaluation](evaluation.md).
 
 ## Server configuration
 

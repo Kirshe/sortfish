@@ -12,7 +12,7 @@ export function FileThumbnail({ file }) {
   return url ? <img className="image-thumbnail" src={url} alt={file.name} /> : <span>{file.name}</span>;
 }
 
-export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onImport, onInvalidate, mode, onModeChange, working, draft, onDraftChange }) {
+export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSave, onImport, onInvalidate, mode, onModeChange, working, draft, onDraftChange, exampleContent }) {
   const [classes, setClasses] = useState(draft?.classes || [{ id: 0, name: "Class 1" }, { id: 1, name: "Class 2" }]);
   const [examples, setExamples] = useState(draft?.examples || []);
   const [error, setError] = useState("");
@@ -58,7 +58,7 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     {mode === "import" ? <>
       <DatasetFilePicker format="ZIP" filename={archive?.name} ready={Boolean(dataset?.summary)} busy={busy || working} sampleLimit={sampleLimit} onError={setError} onFile={file => { setArchive(file); setError(""); onInvalidate(); }} />
       <p className="mapping-note">Include one CSV with <code>filename,label</code> columns and the image files it lists. Paths are relative to the CSV. An optional <code>group_id</code> keeps related images together. Only listed images are imported.</p>
-      <pre className="dataset-format-example">{"filename,label\nimages/cat.jpg,cat\nimages/dog.jpg,dog"}</pre>
+      <pre className="dataset-format-example">{"filename,label\nimages/goldfish.jpg,goldfish\nimages/clownfish.jpg,clownfish"}</pre>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button className="button primary" disabled={!archive || busy || working} onClick={importArchive}>{busy ? "Checking examples…" : "Validate ZIP dataset"}</button>
     </> : <>
@@ -79,6 +79,7 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     <button className="button primary" disabled={busy || examples.length === 0 || !name.trim()} onClick={save}>{busy ? "Checking images…" : "Validate image dataset"}</button>
     </>}
     {dataset?.input_type === "image" && <><h3>What your classifier sees</h3><p className="muted fine-print">Images are oriented, resized, and center-cropped. These previews show the exact crop used for training and prediction.</p><div className="image-grid">{dataset.preview.map(image => <figure className="image-example" key={image.id}><img className="image-thumbnail" src={image.url} alt={`${image.label}: ${image.id}`} loading="lazy" /><figcaption>{image.label}</figcaption></figure>)}</div></>}
+    {exampleContent}
   </section>;
 }
 

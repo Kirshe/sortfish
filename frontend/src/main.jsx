@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { ApiReference, DeveloperPanel, WorkspaceLogin } from "./developer.jsx";
 import { Home } from "./home.jsx";
-import { DatasetFilePicker, TextDatasetBuilder } from "./dataset-entry.jsx";
+import { FishMark } from "./brand.jsx";
+import { DatasetFilePicker, ExampleChooser, TextDatasetBuilder } from "./dataset-entry.jsx";
 import { ImageDatasetBuilder, ImagePlayground } from "./images.jsx";
 
 const COLORS = ["#7185db", "#ac9bcf", "#79a999", "#d2ae73", "#83a9c4"];
@@ -136,7 +137,7 @@ function App() {
   currentInputType.current = inputType;
 
   useEffect(() => {
-    document.title = stage === "docs" ? "API reference — sorteazy" : "Studio — sorteazy";
+    document.title = stage === "docs" ? "API reference — sortfish" : "Studio — sortfish";
   }, [stage]);
 
   useEffect(() => {
@@ -369,7 +370,7 @@ function App() {
     setText("");
     setBusy("Opening classifier");
     try {
-      if (item.status && item.status !== "succeeded") {
+      if (item.status && !["ready", "succeeded"].includes(item.status)) {
         const data = await api(`/datasets/${item.dataset_id}`);
         if (current !== navigation.current) return;
         receiveDataset(data);
@@ -427,6 +428,8 @@ function App() {
   const imageModel = report?.input_type === "image";
   const exampleUnit = (stage === "results" ? imageModel : inputType === "image") ? "images" : "texts";
 
+  const exampleContent = !dataset && <ExampleChooser inputType={inputType} examples={workspace.examples} models={workspace.models} sampleLimit={plan.sample_limit} busy={Boolean(busy)} onLoad={loadExample} onOpen={openModel} />;
+
   if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
   if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
 
@@ -438,16 +441,11 @@ function App() {
             <button
               className="brand"
               onClick={() => window.location.assign("/")}
-              aria-label="sorteazy home"
+              aria-label="sortfish home"
             >
-              <span className="brand-icon" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
+              <FishMark />
               <span>
-                sort<span className="brand-period">eazy</span>
+                sort<span className="brand-period">fish</span>
               </span>
             </button>
             <nav aria-label="Main navigation">
@@ -474,8 +472,7 @@ function App() {
                 Your classifiers{" "}
                 <span className="nav-count">
                   {
-                    workspace.runs.filter((item) => item.status === "succeeded")
-                      .length
+                    workspace.runs.filter((item) => item.status === "succeeded").length + workspace.models.length
                   }
                 </span>
               </button>
@@ -495,7 +492,7 @@ function App() {
                 await api("/session", { method: "DELETE" }); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); setStage("data");
               }}>Sign out</button>}
               <span className="avatar" aria-label="Workspace">
-                SE
+                SF
               </span>
             </div>
           </div>
@@ -654,7 +651,7 @@ function App() {
                   setOffline(Boolean(value === "image" ? workspace.image_encoder_cached : workspace.encoder_cached));
                 }}>{title}</button>)}</div>
                 <div className="workspace-grid">
-                  {inputType === "image" ? <ImageDatasetBuilder key={`image-${draftVersion}`} draft={imageDraft} onDraftChange={setImageDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onImport={importImageZip} onInvalidate={() => setDataset(null)} mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} /> : (
+                  {inputType === "image" ? <ImageDatasetBuilder key={`image-${draftVersion}`} draft={imageDraft} onDraftChange={setImageDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit} onSave={saveImageDataset} onImport={importImageZip} onInvalidate={() => setDataset(null)} mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} exampleContent={exampleContent} /> : (
                   <TextDatasetBuilder key={`text-${draftVersion}`} draft={textDraft} onDraftChange={setTextDraft} name={name} setName={setName} dataset={dataset} sampleLimit={plan.sample_limit}
                     mode={entryMode} onModeChange={changeEntryMode} working={Boolean(busy)} onSave={saveTextDataset} onInvalidate={() => setDataset(null)}
                     importContent={<>
@@ -755,42 +752,7 @@ function App() {
                       </>
                     )}
                     </>}
-                    exampleContent={<>
-                    {!dataset && (
-                      <>
-                        <div className="or-divider">
-                          <span>or start with an example</span>
-                        </div>
-                        <div className="example-grid">
-                          <button
-                            className="example-card"
-                            disabled={Boolean(busy)}
-                            onClick={() => loadExample("support-tickets")}
-                          >
-                            <span className="sample-icon violet">
-                              <Icon name="chat" size={19} />
-                            </span>
-                            <strong>Support tickets</strong>
-                            <small>18 texts · 3 labels</small>
-                            <Icon name="arrow" size={17} />
-                          </button>
-                          <button
-                            className="example-card"
-                            disabled={Boolean(busy) || plan.sample_limit < 99}
-                            title={plan.sample_limit < 99 ? "This example has 99 samples. Free allows 20 samples per dataset; try Support tickets instead." : undefined}
-                            onClick={() => loadExample("credit-debit")}
-                          >
-                            <span className="sample-icon sage">
-                              <Icon name="file" size={19} />
-                            </span>
-                            <strong>Banking SMS</strong>
-                            <small>99 texts · {plan.sample_limit < 99 ? "Requires Pro" : "2 labels"}</small>
-                            <Icon name="arrow" size={17} />
-                          </button>
-                        </div>
-                      </>
-                    )}
-                    </>} />
+                    exampleContent={exampleContent} />
                   )}
                   <aside className="right-column">
                     <section className="panel summary-panel">
@@ -1105,6 +1067,7 @@ function App() {
                     </div>
                     <a className="button secondary small" href="#use-classifier">Use in your app <Icon name="arrow" size={16} /></a>
                   </div>
+                  {model?.example && <p className="example-note">{model.description} This small example demonstrates the workflow; evaluate your own representative data before relying on predictions.</p>}
                   <div className="result-metrics">
                     <div className="metric-card">
                       <span>ACCURACY</span>
@@ -1378,7 +1341,7 @@ function App() {
             <span>
               <span className="status-dot" /> Your classifiers stay in your workspace.
             </span>
-            <span>sorteazy · Studio</span>
+            <span>sortfish · Studio</span>
           </footer>
         </main>
       </div>

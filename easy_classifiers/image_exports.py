@@ -103,7 +103,7 @@ def build_image_bundle(model_folder, cache_dir, format, lock):
                 "keep the bundle files together. JPEG, PNG, and static WebP files up to 5 MiB and 16 megapixels are supported. "
                 "Images are oriented, converted to RGB, resized, and center-cropped to 224 by 224. "
                 "Outputs contain image_index, label, and probabilities in saved label order. Scores are not calibrated confidence. "
-                "Training images are not included. example.png is an original geometric illustration created by sorteazy, "
+                "Training images are not included. example.png is an original geometric illustration created by sortfish, "
                 "provided under CC0; it does not demonstrate your classifier's accuracy.\n\n"
                 + ("classifier.onnx contains image encoding, feature normalization, and classification. "
                    "Input pixel_values: float32 [batch,3,224,224]; output probabilities: float64 [batch,labels]. "

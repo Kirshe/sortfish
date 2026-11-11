@@ -81,7 +81,7 @@ Use the prediction endpoint and a key created for this image classifier. Repeat 
 
 ```sh
 curl 'http://127.0.0.1:8000/v1/models/YOUR_MODEL_ID/predict' \
-  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
+  -H "Authorization: Bearer $SORTFISH_API_KEY" \
   -F 'images=@photo.jpg' \
   -F 'images=@another.png'
 ```

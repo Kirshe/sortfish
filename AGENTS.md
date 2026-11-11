@@ -1,8 +1,8 @@
-# Working on sorteazy
+# Working on sortfish
 
 ## Project scope
 
-sorteazy is a Python text-classification service with a React/Vite interface. Users upload labeled CSV examples, train a classifier, inspect its evaluation, and use it through classifier-scoped API keys or standalone Python and ONNX bundles.
+sortfish is a Python text-classification service with a React/Vite interface. Users upload labeled CSV examples, train a classifier, inspect its evaluation, and use it through classifier-scoped API keys or standalone Python and ONNX bundles.
 
 Keep training and prediction flows understandable to end users. Training-method choices and foundation-model names do not belong in user-facing copy or code examples. Preserve internal encoder identity and preprocessing metadata where they are needed for reproducible predictions. Retain compatibility with existing saved artifacts when changing their formats; retired training methods should not reappear in the product.
 

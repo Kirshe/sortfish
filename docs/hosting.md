@@ -1,4 +1,4 @@
-# Hosting sorteazy
+# Hosting sortfish
 
 The included deployment serves one workspace and a versioned prediction API. Workspace access tokens protect uploads, training, exports, and API-key management. Each classifier has separately revocable prediction keys stored as SHA-256 hashes.
 
@@ -34,6 +34,8 @@ export EASY_CLASSIFIERS_ADMIN_TOKEN='YOUR_RANDOM_WORKSPACE_SECRET'
 ```
 
 Place this behind an HTTPS reverse proxy. Run one application process per workspace; it owns one serial training worker. Do not configure multiple Uvicorn workers against the same workspace. Separate deployments are required for independent customer workspaces.
+
+The image and text fish classifiers ship as small saved heads and appear in every workspace. They share the normal authentication, API-key, and export behavior; no example API key is pre-created. First use still requires their cached prediction files. See [fish examples](fish-examples.md).
 
 The server needs outbound access for the first prediction-file download for each input type. Image training caches its prediction files separately from text training. Image requests have a 50 MiB streaming limit, a 5 MiB per-file limit, and a 16-megapixel decoded limit. Configure any additional reverse proxy to allow these multipart requests while retaining authentication. Image ZIPs share the 50 MiB request limit and may expand to at most 50 MiB; their manifests count against the same dataset quota. ZIP entries are read without extracting paths onto disk. Image decoding and training use bounded batches; measure CPU, memory, and export latency for representative workloads. Once cached, select the downloaded-files-only option in training to avoid downloads. ONNX exports are checked against the Python predictions before being made available.
 

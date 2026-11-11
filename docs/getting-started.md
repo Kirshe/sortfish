@@ -15,6 +15,8 @@ After the initial setup, use `./run.sh` to rebuild the frontend and start the se
 
 Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 
+To try a classifier immediately, choose **Open example classifier** in either Builder or find **Fish types** and **Fish care messages** in **Your classifiers**. Their playgrounds, scoped API keys, and complete downloads work like your own trained classifiers. Use **Load example dataset** to train a copy. See [fish examples](fish-examples.md) for labels, sources, and limitations.
+
 1. Select **Text classification** or **Image classification**. Both builders offer **Add examples** and **Import file**.
 2. Add classes and labeled examples by hand, or import a text CSV or an image ZIP. Map CSV columns if needed, validate the examples, and review the dataset summary. See the [image workflow](image-classification.md) for ZIP layout and image previews.
 3. Train the classifier. Training settings are chosen automatically.
@@ -31,4 +33,4 @@ Use category labels for routing, two outcomes for yes/no checks, or ordered labe
 
 When your classifier is ready, use the [decision and batch prediction API](api-reference.md) or [download a standalone bundle](exports.md). To run a public service, see [hosting](hosting.md).
 
-The Free plan accepts up to **20 samples per dataset**. One labeled image or CSV record is one sample, even when its quoted text spans several lines; headers and empty lines do not count. Uploads above the limit are rejected without saving or truncating the dataset. The 18-sample support-ticket example fits Free; the 99-sample banking example requires a higher plan. See [plans and pricing](pricing.md).
+The Free plan accepts up to **20 samples per dataset**. One labeled image or CSV record is one sample, even when its quoted text spans several lines; headers and empty lines do not count. Uploads above the limit are rejected without saving or truncating the dataset. Both fish examples and the 18-sample support-ticket example fit Free; the 99-sample banking example requires a higher plan. See [plans and pricing](pricing.md).

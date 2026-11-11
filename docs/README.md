@@ -1,12 +1,13 @@
 # Documentation
 
-sorteazy turns labeled text or image examples into custom classifiers. Use predictions through the API, typed decisions for text, or export a classifier to run independently.
+sortfish turns labeled text or image examples into custom classifiers. Use predictions through the API, typed decisions for text, or export a classifier to run independently.
 
 ## Guides
 
 | Guide | Contents |
 | --- | --- |
 | [Getting started](getting-started.md) | Local setup, dataset requirements, and the training workflow. |
+| [Fish examples](fish-examples.md) | Ready image and text classifiers, reusable datasets, photo attribution, and rebuilding. |
 | [Image classification](image-classification.md) | Labeled images, processed previews, evaluation, prediction API, and portable downloads. |
 | [API reference](api-reference.md) | Classifier API keys, typed decisions, batch predictions, responses, limits, and errors. |
 | [Exports](exports.md) | Complete Python and ONNX bundles and reusable prediction examples. |

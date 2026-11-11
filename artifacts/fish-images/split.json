@@ -1,0 +1,69 @@
+{
+  "dataset_sha256": "a4799d383536ff911a58493c59fa070b86fdda421d9b755e6f819d793a9e12a0",
+  "seed": 42,
+  "test_fraction": 0.2,
+  "train": {
+    "messages": 12,
+    "seed_groups": 12,
+    "messages_by_label": {
+      "goldfish": 6,
+      "clownfish": 6
+    },
+    "seed_groups_by_label": {
+      "goldfish": 6,
+      "clownfish": 6
+    },
+    "ids": [
+      "image-1",
+      "image-2",
+      "image-3",
+      "image-5",
+      "image-6",
+      "image-7",
+      "image-9",
+      "image-10",
+      "image-11",
+      "image-14",
+      "image-15",
+      "image-16"
+    ],
+    "group_ids": [
+      "user:clownfish-source-1",
+      "user:clownfish-source-2",
+      "user:clownfish-source-3",
+      "user:clownfish-source-6",
+      "user:clownfish-source-7",
+      "user:clownfish-source-8",
+      "user:goldfish-source-1",
+      "user:goldfish-source-2",
+      "user:goldfish-source-3",
+      "user:goldfish-source-5",
+      "user:goldfish-source-6",
+      "user:goldfish-source-7"
+    ]
+  },
+  "test": {
+    "messages": 4,
+    "seed_groups": 4,
+    "messages_by_label": {
+      "goldfish": 2,
+      "clownfish": 2
+    },
+    "seed_groups_by_label": {
+      "goldfish": 2,
+      "clownfish": 2
+    },
+    "ids": [
+      "image-4",
+      "image-8",
+      "image-12",
+      "image-13"
+    ],
+    "group_ids": [
+      "user:clownfish-source-4",
+      "user:clownfish-source-5",
+      "user:goldfish-source-4",
+      "user:goldfish-source-8"
+    ]
+  }
+}

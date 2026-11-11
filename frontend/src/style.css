@@ -214,25 +214,17 @@ textarea:focus {
   white-space: nowrap;
 }
 .brand-icon {
-  display: grid;
-  grid-template-columns: 8px 8px;
-  gap: 3px;
-  align-content: center;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
   background: var(--accent);
   border-radius: 8px;
   height: 31px;
   width: 31px;
 }
-.brand-icon i {
-  width: 8px;
-  height: 8px;
-  background: #fff;
-  border-radius: 2px;
-}
-.brand-icon i:last-child {
-  border-radius: 50%;
-}
+.brand-icon svg { width: 100%; height: 100%; }
 .brand-period {
   color: var(--accent);
 }
@@ -2304,3 +2296,9 @@ a.nav-item { text-decoration: none; display: inline-flex; align-items: center; }
   .topbar nav { flex-wrap: wrap; gap: 8px; }
   .developer-panel > .panel-heading { flex-direction: column; }
 }
+
+.ready-example { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; padding: 20px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-light, #f0f2ff); color: var(--ink); text-align: left; }
+.ready-example > span:not(.section-tag), .example-note { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.ready-example b { font-size: 12px; color: var(--accent); }
+.example-note { margin-block: 0 24px; }
+.included-examples .example-card { justify-content: center; gap: 9px; }

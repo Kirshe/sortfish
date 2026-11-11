@@ -1,0 +1,77 @@
+{
+  "dataset_sha256": "2403111e4db136b486630b505745f6e0c444e40ed645bb68fef9460fcd28eac4",
+  "seed": 42,
+  "test_fraction": 0.2,
+  "train": {
+    "messages": 12,
+    "seed_groups": 12,
+    "messages_by_label": {
+      "feeding": 4,
+      "water_quality": 4,
+      "tank_setup": 4
+    },
+    "seed_groups_by_label": {
+      "feeding": 4,
+      "water_quality": 4,
+      "tank_setup": 4
+    },
+    "ids": [
+      "feeding-1",
+      "feeding-3",
+      "feeding-5",
+      "feeding-6",
+      "water-1",
+      "water-3",
+      "water-5",
+      "water-6",
+      "setup-2",
+      "setup-3",
+      "setup-5",
+      "setup-6"
+    ],
+    "group_ids": [
+      "feeding-1",
+      "feeding-3",
+      "feeding-5",
+      "feeding-6",
+      "setup-2",
+      "setup-3",
+      "setup-5",
+      "setup-6",
+      "water-1",
+      "water-3",
+      "water-5",
+      "water-6"
+    ]
+  },
+  "test": {
+    "messages": 6,
+    "seed_groups": 6,
+    "messages_by_label": {
+      "feeding": 2,
+      "water_quality": 2,
+      "tank_setup": 2
+    },
+    "seed_groups_by_label": {
+      "feeding": 2,
+      "water_quality": 2,
+      "tank_setup": 2
+    },
+    "ids": [
+      "feeding-2",
+      "feeding-4",
+      "water-2",
+      "water-4",
+      "setup-1",
+      "setup-4"
+    ],
+    "group_ids": [
+      "feeding-2",
+      "feeding-4",
+      "setup-1",
+      "setup-4",
+      "water-2",
+      "water-4"
+    ]
+  }
+}

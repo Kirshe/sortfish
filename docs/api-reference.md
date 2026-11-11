@@ -1,6 +1,6 @@
 # Decision API v1
 
-sorteazy turns labeled text or image examples into custom classifiers. Both support batch predictions; text classifiers also provide a structured choice, yes/no probability, or ordered score.
+sortfish turns labeled text or image examples into custom classifiers. Both support batch predictions; text classifiers also provide a structured choice, yes/no probability, or ordered score.
 
 Base URL: the origin where your service is hosted, for example `https://your-domain.example`. Replace this placeholder with your configured domain. The browser reference is `/api-reference`; the OpenAPI 3.1 document is `/v1/openapi.json`.
 
@@ -12,12 +12,12 @@ Keys are shown once, stored as hashes, and can be revoked immediately. Keep keys
 
 ## Quickstart
 
-Replace the host, classifier ID, and criteria keys with your classifier's values. This example assumes a classifier trained with `billing`, `shipping`, and `technical` labels. Set `SORTEAZY_API_KEY` in your server environment.
+Replace the host, classifier ID, and criteria keys with your classifier's values. This example assumes a classifier trained with `billing`, `shipping`, and `technical` labels. Set `SORTFISH_API_KEY` in your server environment.
 
 ```sh
-export SORTEAZY_API_KEY='YOUR_API_KEY'
+export SORTFISH_API_KEY='YOUR_API_KEY'
 curl 'http://127.0.0.1:8000/v1/systemone' \
-  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
+  -H "Authorization: Bearer $SORTFISH_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{
     "model": "YOUR_MODEL_ID",
@@ -40,7 +40,7 @@ import requests
 
 response = requests.post(
     "https://your-domain.example/v1/systemone",
-    headers={"Authorization": f"Bearer {os.environ['SORTEAZY_API_KEY']}"},
+    headers={"Authorization": f"Bearer {os.environ['SORTFISH_API_KEY']}"},
     json={
         "model": "YOUR_MODEL_ID",
         "state": "Please send me an invoice.",
@@ -145,7 +145,7 @@ The existing batch route remains available:
 
 ```sh
 curl 'http://127.0.0.1:8000/v1/models/YOUR_MODEL_ID/predict' \
-  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
+  -H "Authorization: Bearer $SORTFISH_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"texts": ["Please send me an invoice.", "Where is my parcel?"]}'
 ```
@@ -171,7 +171,7 @@ The same prediction route accepts multipart uploads for classifiers with `input_
 
 ```sh
 curl 'http://127.0.0.1:8000/v1/models/YOUR_MODEL_ID/predict' \
-  -H "Authorization: Bearer $SORTEAZY_API_KEY" \
+  -H "Authorization: Bearer $SORTFISH_API_KEY" \
   -F 'images=@photo.jpg' \
   -F 'images=@another.png'
 ```
@@ -183,7 +183,7 @@ import requests
 with open("photo.jpg", "rb") as image:
     response = requests.post(
         "https://your-domain.example/v1/models/YOUR_MODEL_ID/predict",
-        headers={"Authorization": f"Bearer {os.environ['SORTEAZY_API_KEY']}"},
+        headers={"Authorization": f"Bearer {os.environ['SORTFISH_API_KEY']}"},
         files=[("images", ("photo.jpg", image, "image/jpeg"))],
         timeout=60,
     )

@@ -375,8 +375,11 @@ test("homepage explains the product, has tiered pricing, and opens Studio", asyn
     assert.match(ui.document.querySelector(".home-price-card").textContent, /20 samples per dataset/);
     assert.equal(ui.document.querySelectorAll(".home-price-card button:disabled").length, 2);
     assert.ok(!ui.calls.some(call => call.url === "/api/session"));
-    ui.document.querySelector('button[aria-label="Try shipping example"]').click();
-    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Shipping"));
+    await waitFor(() => ui.document.title.includes("sortfish"));
+    assert.equal(ui.document.querySelector('.home-example-photo img').getAttribute('src'), '/example-images/goldfish-1.jpg');
+    ui.document.querySelector('button[aria-label="Try clownfish example"]').click();
+    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Clownfish"));
+    assert.match(ui.document.querySelector('.home-photo-credit').textContent, /Nick Hobgood/);
     ui.document.querySelector('.home-hero a[href="/studio"]').click();
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     assert.equal(ui.dom.window.location.pathname, "/studio");
@@ -559,5 +562,48 @@ test("text and image imports share the entry controls and ZIP validation shows i
     assert.ok(ui.document.querySelector('img[src="/api/datasets/dataset-1/images/image-1"]'));
     ui.button("Continue to training").click();
     await waitFor(() => ui.document.querySelector(".training-summary"));
+  } finally { ui.dom.window.close(); }
+});
+
+
+test("included fish classifiers open directly from both builders and the library", async () => {
+  const models = [
+    { id: "fish-text", name: "Fish care messages", input_type: "text", status: "ready", example: true, description: "Fish care text example.", labels: classes },
+    { id: "fish-images", name: "Fish types", input_type: "image", status: "ready", example: true, description: "Goldfish and clownfish example.", labels: classes },
+  ];
+  const imageDataset = { ...dataset, input_type: "image", name: "Fish types", columns: [], summary: { ...summary, mapping: {} }, preview: [] };
+  const ui = setup(async url => {
+    if (url === "/api/workspace") return { runs: [], models };
+    if (url === "/api/models/fish-text/report") return { ...report, input_type: "text" };
+    if (url === "/api/models/fish-images/report") return { ...report, input_type: "image" };
+    if (url === "/api/examples/fish-images") return imageDataset;
+    throw new Error(url);
+  });
+  try {
+    await waitFor(() => ui.document.querySelector('.ready-example'));
+    assert.match(ui.document.querySelector('.ready-example').textContent, /Fish care messages/);
+    ui.document.querySelector('.ready-example').click();
+    await waitFor(() => ui.document.querySelector('.playground-panel'));
+    assert.match(ui.document.querySelector('.example-note').textContent, /Fish care text example/);
+    assert.ok(!ui.calls.some(call => call.url.includes('/datasets/undefined')));
+    ui.button('New classifier').click();
+    await waitFor(() => ui.document.querySelector('.text-dataset-panel'));
+    ui.button('Image classification').click();
+    await waitFor(() => ui.document.querySelector('.ready-example')?.textContent.includes('Fish types'));
+    ui.document.querySelector('.ready-example').click();
+    await waitFor(() => ui.document.querySelector('[aria-label="Image playground"]'));
+    assert.match(ui.document.querySelector('.example-note').textContent, /Goldfish and clownfish/);
+    ui.button('Your classifiers').click();
+    await waitFor(() => ui.document.querySelectorAll('.model-card').length === 2);
+    ui.document.querySelector('.model-card').click();
+    await waitFor(() => ui.document.querySelector('.playground-panel'));
+    ui.button('New classifier').click();
+    await waitFor(() => ui.document.querySelector('.text-dataset-panel'));
+    ui.button('Image classification').click();
+    await waitFor(() => ui.document.querySelector('.image-dataset-panel'));
+    const imageExample = [...ui.document.querySelectorAll('.example-card')].find(item => item.textContent.includes('Fish types'));
+    imageExample.click();
+    await waitFor(() => ui.document.querySelector('.ready-note'));
+    assert.equal(ui.button('Import file').getAttribute('aria-pressed'), 'true');
   } finally { ui.dom.window.close(); }
 });

@@ -1,0 +1,273 @@
+{
+  "input_type": "text",
+  "features": "modernbert",
+  "encoder": {
+    "kind": "modernbert",
+    "model_id": "Alibaba-NLP/gte-modernbert-base",
+    "revision": "e7f32e3c00f91d699e8c43b53106206bcc72bb22",
+    "local_fingerprint": null,
+    "pooling": "cls",
+    "normalize": "l2",
+    "input_prefix": "",
+    "max_tokens": 8192,
+    "dimension": 768,
+    "dtype": "float32",
+    "extraction_version": 1,
+    "software": {
+      "torch": "2.14.0+cpu",
+      "transformers": "5.17.0",
+      "tokenizers": "0.23.2"
+    }
+  },
+  "train": {
+    "messages": 12,
+    "seed_groups": 12,
+    "messages_by_label": {
+      "feeding": 4,
+      "water_quality": 4,
+      "tank_setup": 4
+    },
+    "seed_groups_by_label": {
+      "feeding": 4,
+      "water_quality": 4,
+      "tank_setup": 4
+    }
+  },
+  "test": {
+    "messages": 6,
+    "seed_groups": 6,
+    "messages_by_label": {
+      "feeding": 2,
+      "water_quality": 2,
+      "tank_setup": 2
+    },
+    "seed_groups_by_label": {
+      "feeding": 2,
+      "water_quality": 2,
+      "tank_setup": 2
+    }
+  },
+  "selected_l2": 1.0,
+  "validation": [
+    {
+      "l2": 1.0,
+      "fold_seed_macro_f1": [
+        0.8222222222222223,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 0.9407407407407408
+    },
+    {
+      "l2": 0.1,
+      "fold_seed_macro_f1": [
+        0.8222222222222223,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 0.9407407407407408
+    },
+    {
+      "l2": 0.01,
+      "fold_seed_macro_f1": [
+        0.8222222222222223,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 0.9407407407407408
+    },
+    {
+      "l2": 0.001,
+      "fold_seed_macro_f1": [
+        0.8222222222222223,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 0.9407407407407408
+    },
+    {
+      "l2": 0.0001,
+      "fold_seed_macro_f1": [
+        0.8222222222222223,
+        1.0,
+        1.0
+      ],
+      "mean_seed_macro_f1": 0.9407407407407408
+    }
+  ],
+  "labels": [
+    "feeding",
+    "tank_setup",
+    "water_quality"
+  ],
+  "message_metrics": {
+    "accuracy": 0.8333333333333334,
+    "macro_f1": 0.8222222222222223,
+    "per_class": {
+      "feeding": {
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8,
+        "support": 2
+      },
+      "tank_setup": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "water_quality": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "feeding",
+        "tank_setup",
+        "water_quality"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ]
+    }
+  },
+  "seed_metrics": {
+    "accuracy": 0.8333333333333334,
+    "macro_f1": 0.8222222222222223,
+    "per_class": {
+      "feeding": {
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8,
+        "support": 2
+      },
+      "tank_setup": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "water_quality": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "feeding",
+        "tank_setup",
+        "water_quality"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ]
+    }
+  },
+  "majority_baseline_seed_metrics": {
+    "accuracy": 0.3333333333333333,
+    "macro_f1": 0.16666666666666666,
+    "per_class": {
+      "feeding": {
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "support": 2
+      },
+      "tank_setup": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "water_quality": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "feeding",
+        "tank_setup",
+        "water_quality"
+      ],
+      "rows": "actual",
+      "columns": "predicted",
+      "values": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "incorrect_predictions": [
+    {
+      "id": "setup-4",
+      "text": "Can I add rocks and hiding places to this fish habitat?",
+      "label": "tank_setup",
+      "group_id": "setup-4",
+      "prediction": "feeding",
+      "correct": false,
+      "p_feeding": 0.33596272302925856,
+      "p_tank_setup": 0.3355175928975943,
+      "p_water_quality": 0.3285196840731471
+    }
+  ],
+  "limitations": [
+    "Small holdouts can give uncertain estimates of performance.",
+    "Separate groups can still share similar wording; group related examples together.",
+    "Predictions always choose a training label; scores are not calibrated.",
+    "Included demonstration dataset; not a production benchmark or fish identification guide.",
+    "These fish care messages are original synthetic examples, not real customer conversations or animal-care advice."
+  ]
+}

@@ -24,7 +24,7 @@ Start an isolated local workspace in another terminal, keeping existing workspac
 
 ```sh
 .venv/bin/python -m easy_classifiers serve \
-  --workspace /tmp/sorteazy-photo-smoke --port 8018
+  --workspace /tmp/sortfish-photo-smoke --port 8018
 ```
 
 Then run the browser check:
@@ -50,7 +50,7 @@ Vite proxies `/api` and `/v1` requests to the Python service. Rebuild the fronte
 
 ## Code map
 
-The product name is **sorteazy**. The Python module remains `easy_classifiers`, and existing `EASY_CLASSIFIERS_*` operator settings, API-key prefixes, and session cookies retain their technical names for compatibility. API client examples use `SORTEAZY_API_KEY` as a server environment variable for the bearer key.
+The product name is **sortfish**. The Python module remains `easy_classifiers`, and existing `EASY_CLASSIFIERS_*` operator settings, API-key prefixes, and session cookies retain their technical names for compatibility. API client examples use `SORTFISH_API_KEY` as a server environment variable for the bearer key.
 
 | Location | Responsibility |
 | --- | --- |
@@ -69,3 +69,5 @@ The product name is **sorteazy**. The Python module remains `easy_classifiers`, 
 `.web/` contains workspace data, including datasets, runs, session records, and API-key hashes. `.cache/` contains downloaded prediction files and cached text representations. `frontend/dist/`, `frontend/test-results/`, and generated export archives are build or test outputs. Keep these generated files and secrets out of version control.
 
 Architecture and private workspace routes are documented in [web-ui.md](web-ui.md). Repository contributor guidance is in [AGENTS.md](../AGENTS.md).
+
+The included fish dataset and classifier catalog is in `easy_classifiers/example_catalog.py`. Rebuild its saved heads with `.venv/bin/python scripts/train_fish_examples.py --offline` after caching the prediction files. Sources, attribution, and evaluation scope are documented in [fish examples](fish-examples.md).

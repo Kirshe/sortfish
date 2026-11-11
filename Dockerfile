@@ -15,6 +15,8 @@ COPY easy_classifiers/ ./easy_classifiers/
 COPY examples/ ./examples/
 COPY data/processed/ ./data/processed/
 COPY artifacts/credit-debit/modernbert/ ./artifacts/credit-debit/modernbert/
+COPY artifacts/fish-images/ ./artifacts/fish-images/
+COPY artifacts/fish-text/ ./artifacts/fish-text/
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 RUN useradd --create-home --uid 10001 classifier \
     && mkdir -p /data/workspace /data/cache \

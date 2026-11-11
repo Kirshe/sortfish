@@ -17,13 +17,7 @@ from .data import describe, load_examples, split_groups
 from .plans import DatasetLimitError, get_plan
 from .image_data import load_image_examples
 from .image_processing import image_digest
-
-
-ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = {
-    "support-tickets": ("Support ticket routing", ROOT / "examples/support-tickets.csv"),
-    "credit-debit": ("Credit & debit SMS", ROOT / "data/processed/credit-debit.csv"),
-}
+from .example_catalog import EXAMPLES, ROOT
 
 
 def now():
@@ -166,6 +160,21 @@ class Workspace:
 
         images, manifest = read_image_archive(content, self.check_sample_limit)
         return self.upload_images(name, images, manifest)
+
+    def load_example(self, example_id):
+        if example_id not in EXAMPLES:
+            raise KeyError("Example not found")
+        example = EXAMPLES[example_id]
+        path = example["path"]
+        if example["input_type"] == "image":
+            with path.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.check_sample_limit(len(rows))
+            return self.upload_images(example["name"],
+                                      [(path.parent / row["filename"]).read_bytes() for row in rows], rows)
+        dataset = self.upload(example["name"], path.name, path.read_text(encoding="utf-8"))
+        mapping = {key: key for key in ["text", "label", "id", "group_id"] if key in dataset["columns"]}
+        return self.validate(dataset["id"], mapping)
 
     def upload_images(self, name, images, manifest):
         if not isinstance(name, str) or not name.strip():
