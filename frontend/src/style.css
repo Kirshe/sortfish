@@ -2282,6 +2282,9 @@ a.nav-item { text-decoration: none; display: inline-flex; align-items: center; }
 .login-page h1 { font-size: 34px; margin: 20px 0 12px; line-height: 1.15; }
 .login-page p { line-height: 1.7; color: #62695e; }
 .login-page .text-link { display: block; margin-top: 24px; }
+.login-page .field-label { display: block; margin-top: 20px; }
+.login-page .button.primary { width: 100%; margin-top: 24px; }
+.login-page .password-help { font-size: 13px; margin: 8px 0 0; }
 #use-classifier { scroll-margin-top: 30px; }
 @media (max-width: 1000px) { .workspace-identity { display: none; } .developer-grid { gap: 24px; } .reference-layout { grid-template-columns: 140px minmax(0, 1fr); gap: 20px; } }
 @media (max-width: 760px) {

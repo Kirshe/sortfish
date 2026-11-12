@@ -13,6 +13,7 @@ sortfish turns labeled text or image examples into custom classifiers. Use predi
 | [Exports](exports.md) | Complete Python and ONNX bundles and reusable prediction examples. |
 | [Plans and pricing](pricing.md) | Dataset limits, paid-plan previews, and server configuration. |
 | [Hosting](hosting.md) | Docker deployment, HTTPS, persistent storage, and authentication. |
+| [Accounts and authentication](authentication.md) | Signup, login, JWT sessions, ownership checks, and administrator compatibility. |
 | [Development](development.md) | Source layout, frontend development, generated files, and verification. |
 | [Architecture](web-ui.md) | Worker lifecycle, persistence, export preparation, and private workspace routes. |
 | [Evaluation](evaluation.md) | Grouped holdouts, interpretation of scores, and example performance. |

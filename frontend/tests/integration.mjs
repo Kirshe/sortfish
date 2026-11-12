@@ -172,6 +172,16 @@ async function openUI() {
   dom.window.document.head.append(style);
   dom.window.fetch = (path, options) => request(path, options);
   dom.window.eval(productionJavaScript);
+  await waitFor(() => dom.window.document.querySelector(".text-dataset-panel, .login-page form"));
+  if (dom.window.document.querySelector(".login-page form")) {
+    button("Create an account").click();
+    await waitFor(() => document().querySelector("h1").textContent === "Create your account.");
+    input("#account-email", "integration@example.com");
+    input("#account-password", "placeholder-integration-password");
+    document().querySelector(".login-page form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => dom.window.document.querySelector(".text-dataset-panel"));
+    check("Account signup opens Studio with a private authenticated session");
+  }
   await waitFor(() => dom.window.document.querySelector(".text-dataset-panel"));
   await waitFor(() =>
     requests.some(

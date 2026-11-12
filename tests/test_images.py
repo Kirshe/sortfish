@@ -255,6 +255,9 @@ class ImageWebTests(ImageFixtures, unittest.IsolatedAsyncioTestCase):
             root = Path(directory)
             app = create_app(root, start_worker=False)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                signed_up = await client.post("/api/auth/signup", json={
+                    "email": "images@example.com", "password": "placeholder-image-password"})
+                self.assertEqual(signed_up.status_code, 201)
                 images = [picture(i, j) for j in range(2) for i in range(5)]
                 manifest = [{"label": label} for label in ("red", "blue") for _ in range(5)]
                 response = await client.post("/api/datasets/images", data={"name": "Colors", "manifest": json.dumps(manifest)},

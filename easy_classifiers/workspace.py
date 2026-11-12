@@ -59,6 +59,10 @@ class Workspace:
                 CREATE TABLE IF NOT EXISTS workspace_settings (
                     name TEXT PRIMARY KEY, value TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS resource_owners (
+                    kind TEXT NOT NULL, resource_id TEXT NOT NULL, user_id TEXT NOT NULL,
+                    PRIMARY KEY (kind, resource_id)
+                );
             """)
             columns = {row["name"] for row in db.execute("PRAGMA table_info(datasets)")}
             if "input_type" not in columns:
@@ -328,9 +332,12 @@ class Workspace:
             raise KeyError("Training run not found")
         return self.decode_run(row)
 
-    def runs(self):
+    def runs(self, owner_id=None):
         with self.connect() as db:
-            return [self.decode_run(row) for row in db.execute("SELECT * FROM runs ORDER BY created_at DESC")
+            query = "SELECT * FROM runs"
+            if owner_id is not None:
+                query += " WHERE dataset_id IN (SELECT resource_id FROM resource_owners WHERE kind='dataset' AND user_id=?)"
+            return [self.decode_run(row) for row in db.execute(query + " ORDER BY created_at DESC", (owner_id,) if owner_id is not None else ())
                     if json.loads(row["settings_json"]).get("features") != "tfidf"]
 
     def create_key(self, model_id, name):

@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -17,15 +18,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import torch
-from starlette.applications import Starlette
+from fastapi import Depends, FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
-from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from .auth import Accounts, SESSION_SECONDS
 from .classifier import Classifier
 from .decisions import decision_answers, prepare_decision
 from .exports import build_bundle
@@ -45,6 +45,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
     if admin_token and len(admin_token) < 32:
         raise ValueError("EASY_CLASSIFIERS_ADMIN_TOKEN must contain at least 32 characters")
     workspace.configure_auth(admin_token)
+    accounts = Accounts(workspace)
     rate_limit = int(os.environ.get("EASY_CLASSIFIERS_RATE_LIMIT", "60"))
     if rate_limit < 1:
         raise ValueError("EASY_CLASSIFIERS_RATE_LIMIT must be positive")
@@ -75,11 +76,13 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
                     worker.wait()
             loaded.clear()
 
-    async def body(request):
+    async def body(request: Request):
         if request.url.path.startswith("/v1/") and request.headers.get("content-encoding", "identity") != "identity":
             raise HTTPException(415, "Send an uncompressed JSON request body")
         size, parts = 0, []
         limit = 256 * 1024 if request.url.path.startswith("/v1/") else 8 * 1024 * 1024
+        if request.url.path.startswith("/api/auth/") or request.url.path == "/api/session":
+            limit = 4096
         async for part in request.stream():
             size += len(part)
             if size > limit:
@@ -131,13 +134,13 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             result.update(max_tokens=artifact["features"]["max_tokens"], decision_endpoint="/v1/systemone")
         return result
 
-    async def health(request):
+    async def health(request: Request):
         return JSONResponse({"status": "ok", "worker": worker is not None and worker.poll() is None})
 
-    async def plans(request):
+    async def plans(request: Request):
         return JSONResponse({"plans": list(PLANS.values()), "billing_available": False})
 
-    async def example_photo(request):
+    async def example_photo(request: Request):
         # Only shipped, attributed tutorial photos are public. Workspace
         # datasets and their image previews keep their existing authentication.
         filename = request.path_params["filename"]
@@ -145,48 +148,119 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             raise KeyError("Example image not found")
         return FileResponse(ROOT / "examples/fish-images/images" / filename, media_type="image/jpeg")
 
+    def request_token(request):
+        authorization = request.headers.get("authorization", "")
+        if authorization:
+            return authorization[7:] if authorization.startswith("Bearer ") else ""
+        return request.cookies.get("ec_session", "")
+
     def is_admin(request):
         if not admin_token:
-            return True
+            return False
         authorization = request.headers.get("authorization", "")
-        return (hmac.compare_digest(authorization.encode(), ("Bearer " + admin_token).encode())
-                or workspace.valid_session(request.cookies.get("ec_session", "")))
+        if authorization:
+            return hmac.compare_digest(authorization.encode(), ("Bearer " + admin_token).encode())
+        return workspace.valid_session(request.cookies.get("ec_session", ""))
 
-    async def session(request):
-        if request.method == "GET":
-            return JSONResponse({"required": bool(admin_token), "authenticated": is_admin(request)})
-        if request.method == "DELETE":
+    def owner_id(request):
+        return request.state.user["id"] if request.state.user and not request.state.admin else None
+
+    def own_dataset(request, dataset_id):
+        user_id = owner_id(request)
+        if user_id and not accounts.owns("dataset", dataset_id, user_id):
+            raise HTTPException(404, "Dataset not found")
+
+    def own_model(request, model_id):
+        if owner_id(request) and model_id not in INCLUDED_MODELS and model_id not in LEGACY_MODELS:
+            own_dataset(request, workspace.run(model_id)["dataset_id"])
+
+    async def require_workspace(request: Request):
+        if not request.state.admin and request.state.user is None:
+            raise HTTPException(401, "Sign in to your workspace")
+        params = request.path_params
+        if "dataset_id" in params:
+            own_dataset(request, params["dataset_id"])
+        if "run_id" in params:
+            own_model(request, params["run_id"])
+        if "model_id" in params:
+            own_model(request, params["model_id"])
+
+    def owned_upload(request, result):
+        accounts.set_owner("dataset", result["id"], owner_id(request))
+        return result
+
+    def session_response(request, user, status_code=200):
+        response = JSONResponse({"authenticated": True, "user": user, "admin": False}, status_code=status_code)
+        response.set_cookie("ec_session", accounts.create_session(user["id"]), max_age=SESSION_SECONDS,
+                            httponly=True, secure=request.url.scheme == "https", samesite="strict")
+        return response
+
+    def limit_auth(request):
+        address = request.client.host if request.client else "unknown"
+        if not accounts.allow_attempt(address):
+            raise HTTPException(429, "Too many sign-in attempts. Try again in a few minutes.",
+                                headers={"Retry-After": str(300 - int(time.time()) % 300)})
+
+    async def signup(request: Request):
+        limit_auth(request)
+        email, password = accounts.credentials(await body(request), signup=True)
+        user = await run_in_threadpool(accounts.signup, email, password)
+        if user is None:
+            raise HTTPException(409, "Unable to create this account. Try signing in instead.")
+        return session_response(request, user, 201)
+
+    async def login(request: Request):
+        limit_auth(request)
+        email, password = accounts.credentials(await body(request))
+        user = await run_in_threadpool(accounts.login, email, password)
+        if user is None:
+            raise HTTPException(401, "Invalid email or password")
+        return session_response(request, user)
+
+    async def session(request: Request):
+        if request.method in {"GET", "HEAD"}:
+            return JSONResponse({"required": True, "authenticated": request.state.admin or request.state.user is not None,
+                                 "user": request.state.user, "admin": request.state.admin,
+                                 "admin_login_available": bool(admin_token)})
+        if request.method == "DELETE" or request.url.path == "/api/auth/logout":
+            accounts.revoke(request_token(request))
             workspace.revoke_session(request.cookies.get("ec_session", ""))
             response = JSONResponse({"ok": True})
-            response.delete_cookie("ec_session")
+            response.delete_cookie("ec_session", httponly=True, secure=request.url.scheme == "https", samesite="strict")
             return response
+        limit_auth(request)
         data = await body(request)
         token = data.get("token")
         if not admin_token or not isinstance(token, str) or not hmac.compare_digest(token.encode(), admin_token.encode()):
             raise HTTPException(401, "Invalid workspace access token")
-        response = JSONResponse({"authenticated": True})
-        response.set_cookie("ec_session", workspace.create_session(), max_age=43200,
+        response = JSONResponse({"authenticated": True, "user": None, "admin": True})
+        response.set_cookie("ec_session", workspace.create_session(), max_age=SESSION_SECONDS,
                             httponly=True, secure=request.url.scheme == "https", samesite="strict")
         return response
 
-    async def index(request):
+    async def me(request: Request):
+        return JSONResponse({"user": request.state.user, "admin": request.state.admin})
+
+    async def index(request: Request):
         models = [{**metadata(model_id), "example": True} for model_id, item in LEGACY_MODELS.items()
                   if (item["folder"] / "model.json").is_file()]
-        return JSONResponse({"runs": workspace.runs(), "models": models,
+        return JSONResponse({"runs": workspace.runs(owner_id(request)), "models": models,
+                             "user": request.state.user, "admin": request.state.admin,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
                              "image_encoder_cached": (cache_dir / "huggingface/models--facebook--dinov2-small/snapshots").is_dir(),
-                             "hosted": bool(admin_token), "rate_limit": rate_limit,
+                             "hosted": True, "rate_limit": rate_limit,
                              "plan": workspace.plan,
                              "examples": [{"id": key, **{field: value[field] for field in ("name", "input_type", "samples", "label_count")}}
                                           for key, value in EXAMPLES.items()]})
 
-    async def upload(request):
+    async def upload(request: Request):
         data = await body(request)
         if any(not isinstance(data.get(key), str) for key in ["name", "filename", "csv"]):
             raise ValueError("Provide a classifier name, filename, and CSV text")
-        return JSONResponse(workspace.upload(data["name"][:120], data["filename"], data["csv"]), status_code=201)
+        result = workspace.upload(data["name"][:120], data["filename"], data["csv"])
+        return JSONResponse(owned_upload(request, result), status_code=201)
 
-    async def upload_images(request):
+    async def upload_images(request: Request):
         images, fields = await read_image_upload(request, workspace.plan["sample_limit"])
         workspace.check_sample_limit(len(images))
         try:
@@ -194,19 +268,19 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         except json.JSONDecodeError as exc:
             raise ValueError("The image manifest must be valid JSON") from exc
         result = await run_in_threadpool(workspace.upload_images, fields.get("name", ""), images, manifest)
-        return JSONResponse(result, status_code=201)
+        return JSONResponse(owned_upload(request, result), status_code=201)
 
-    async def upload_text_examples(request):
+    async def upload_text_examples(request: Request):
         data = await body(request)
         result = await run_in_threadpool(workspace.upload_text_examples, data.get("name"), data.get("examples"))
-        return JSONResponse(result, status_code=201)
+        return JSONResponse(owned_upload(request, result), status_code=201)
 
-    async def upload_image_archive(request):
+    async def upload_image_archive(request: Request):
         files, fields = await read_image_upload(request, 1, archive=True)
         result = await run_in_threadpool(workspace.upload_image_archive, fields.get("name", ""), files[0])
-        return JSONResponse(result, status_code=201)
+        return JSONResponse(owned_upload(request, result), status_code=201)
 
-    async def image_preview(request):
+    async def image_preview(request: Request):
         params = request.path_params
         run = "model_id" in params
         if run:
@@ -220,29 +294,30 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
 
         return Response(await run_in_threadpool(render), media_type="image/png")
 
-    async def example(request):
+    async def example(request: Request):
         dataset = await run_in_threadpool(workspace.load_example, request.path_params["example_id"])
-        return JSONResponse(dataset, status_code=201)
+        return JSONResponse(owned_upload(request, dataset), status_code=201)
 
-    async def dataset(request):
+    async def dataset(request: Request):
         return JSONResponse(workspace.dataset(request.path_params["dataset_id"]))
 
-    async def validate(request):
+    async def validate(request: Request):
         data = await body(request)
         return JSONResponse(await run_in_threadpool(workspace.validate, request.path_params["dataset_id"], data))
 
-    async def create_run(request):
+    async def create_run(request: Request):
         data = await body(request)
         if not isinstance(data.get("dataset_id"), str):
             raise ValueError("Choose a dataset before training")
+        own_dataset(request, data["dataset_id"])
         if start_worker and (worker is None or worker.poll() is not None):
             raise HTTPException(503, "The training worker stopped. Restart the server to train.")
         return JSONResponse(await run_in_threadpool(workspace.create_run, data["dataset_id"], data), status_code=202)
 
-    async def get_run(request):
+    async def get_run(request: Request):
         return JSONResponse(workspace.run(request.path_params["run_id"]))
 
-    async def report(request):
+    async def report(request: Request):
         folder = model_folder(request.path_params["model_id"])
         return JSONResponse(json.loads((folder / "report.json").read_text(encoding="utf-8")))
 
@@ -272,7 +347,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             raise HTTPException(429, "API key rate limit exceeded", headers={"Retry-After": str(60 - int(time.time()) % 60)})
         return scoped_model
 
-    async def predict(request):
+    async def predict(request: Request):
         model_id = request.path_params["model_id"]
         public = request.url.path.startswith("/v1/")
         if public:
@@ -299,13 +374,13 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             result.update({"model_id": model_id, "request_id": request.state.request_id})
         return JSONResponse(result)
 
-    async def public_models(request):
+    async def public_models(request: Request):
         requested = request.path_params.get("model_id")
         scoped = authenticate_key(request, requested)
         result = metadata(scoped)
         return JSONResponse(result if requested else {"models": [result]})
 
-    async def systemone(request):
+    async def systemone(request: Request):
         scoped = authenticate_key(request)
         data = await body(request)
         model = data.get("model")
@@ -324,18 +399,23 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse({"model": scoped, "answers": decision_answers(predictions[0], mappings),
                              "usage": {"input_tokens": input_tokens, "output_tokens": 0}})
 
-    async def keys(request):
+    async def keys(request: Request):
         model_id = request.path_params["model_id"]
         model_folder(model_id)
         if request.method == "POST":
             data = await body(request)
-            return JSONResponse(workspace.create_key(model_id, data.get("name", "Application key")), status_code=201)
+            key = workspace.create_key(model_id, data.get("name", "Application key"))
+            accounts.set_owner("key", key["id"], owner_id(request))
+            return JSONResponse(key, status_code=201)
         if request.method == "DELETE":
+            if owner_id(request) and not accounts.owns("key", request.path_params["key_id"], owner_id(request)):
+                raise KeyError("API key not found")
             workspace.revoke_key(model_id, request.path_params["key_id"])
             return Response(status_code=204)
-        return JSONResponse({"keys": workspace.keys(model_id)})
+        return JSONResponse({"keys": [key for key in workspace.keys(model_id)
+                                      if not owner_id(request) or accounts.owns("key", key["id"], owner_id(request))]})
 
-    async def download(request):
+    async def download(request: Request):
         model_id = request.path_params["model_id"]
         folder = model_folder(model_id)
         filename = request.query_params.get("file")
@@ -350,7 +430,7 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
             raise HTTPException(503, "Export could not be prepared. Check the server's export dependencies and cached prediction files.") from exc
         return FileResponse(path, media_type="application/zip", filename=f"{model_id}-{format}.zip")
 
-    async def prepare_export(request):
+    async def prepare_export(request: Request):
         model_id = request.path_params["model_id"]
         folder = model_folder(model_id)
         data = await body(request)
@@ -378,14 +458,15 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         threading.Thread(target=prepare, daemon=True, name=f"export-{job_id}").start()
         return JSONResponse(dict(job), status_code=202)
 
-    async def export_status(request):
+    async def export_status(request: Request):
         with export_jobs_lock:
             job = export_jobs.get(request.path_params["export_id"])
             if job is None:
                 raise KeyError("Export not found. If the server restarted, prepare the export again.")
+            own_model(request, job["model_id"])
             return JSONResponse(dict(job))
 
-    async def specification(request):
+    async def specification(request: Request):
         return JSONResponse(openapi_document(rate_limit))
 
     async def errors(request, exc):
@@ -404,56 +485,116 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
                              samples=exc.samples, pricing_url="/#pricing")
         return JSONResponse(value, status_code=status, headers=exc.headers if isinstance(exc, HTTPException) else None)
 
+    app = FastAPI(title="sortfish Workspace API", version="1.3.0", lifespan=lifespan,
+                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
+                  exception_handlers={ValueError: errors, KeyError: errors, HTTPException: errors})
+    public_workspace_paths = {"/api/session", "/api/health", "/api/plans", "/api/auth/signup",
+                              "/api/auth/login", "/api/auth/logout"}
     routes = [
-        Route("/example-images/{filename}", example_photo),
-        Route("/api/health", health), Route("/api/plans", plans),
-        Route("/api/session", session, methods=["GET", "POST", "DELETE"]),
-        Route("/api/workspace", index), Route("/api/datasets", upload, methods=["POST"]),
-        Route("/api/datasets/images", upload_images, methods=["POST"]),
-        Route("/api/datasets/text", upload_text_examples, methods=["POST"]),
-        Route("/api/datasets/images/zip", upload_image_archive, methods=["POST"]),
-        Route("/api/datasets/{dataset_id}/images/{image_id}", image_preview),
-        Route("/api/models/{model_id}/images/{image_id}", image_preview),
-        Route("/api/examples/{example_id}", example, methods=["POST"]),
-        Route("/api/datasets/{dataset_id}", dataset), Route("/api/datasets/{dataset_id}/validate", validate, methods=["POST"]),
-        Route("/api/runs", create_run, methods=["POST"]), Route("/api/runs/{run_id}", get_run),
-        Route("/api/models/{model_id}/report", report), Route("/api/models/{model_id}/predict", predict, methods=["POST"]),
-        Route("/api/models/{model_id}/download", download),
-        Route("/api/models/{model_id}/exports", prepare_export, methods=["POST"]),
-        Route("/api/exports/{export_id}", export_status),
-        Route("/api/models/{model_id}/keys", keys, methods=["GET", "POST"]),
-        Route("/api/models/{model_id}/keys/{key_id}", keys, methods=["DELETE"]),
-        Route("/v1/models", public_models), Route("/v1/models/{model_id}", public_models),
-        Route("/v1/systemone", systemone, methods=["POST"]),
-        Route("/v1/models/{model_id}/predict", predict, methods=["POST"]),
-        Route("/v1/openapi.json", specification),
+        ("/example-images/{filename}", example_photo, ["GET"]),
+        ("/api/health", health, ["GET"]),
+        ("/api/plans", plans, ["GET"]),
+        ("/api/session", session, ["GET", "POST", "DELETE"]),
+        ("/api/workspace", index, ["GET"]),
+        ("/api/datasets", upload, ["POST"]),
+        ("/api/datasets/images", upload_images, ["POST"]),
+        ("/api/datasets/text", upload_text_examples, ["POST"]),
+        ("/api/datasets/images/zip", upload_image_archive, ["POST"]),
+        ("/api/datasets/{dataset_id}/images/{image_id}", image_preview, ["GET"]),
+        ("/api/models/{model_id}/images/{image_id}", image_preview, ["GET"]),
+        ("/api/examples/{example_id}", example, ["POST"]),
+        ("/api/datasets/{dataset_id}", dataset, ["GET"]),
+        ("/api/datasets/{dataset_id}/validate", validate, ["POST"]),
+        ("/api/runs", create_run, ["POST"]),
+        ("/api/runs/{run_id}", get_run, ["GET"]),
+        ("/api/models/{model_id}/report", report, ["GET"]),
+        ("/api/models/{model_id}/predict", predict, ["POST"]),
+        ("/api/models/{model_id}/download", download, ["GET"]),
+        ("/api/models/{model_id}/exports", prepare_export, ["POST"]),
+        ("/api/exports/{export_id}", export_status, ["GET"]),
+        ("/api/models/{model_id}/keys", keys, ["GET", "POST"]),
+        ("/api/models/{model_id}/keys/{key_id}", keys, ["DELETE"]),
+        ("/v1/models", public_models, ["GET"]),
+        ("/v1/models/{model_id}", public_models, ["GET"]),
+        ("/v1/systemone", systemone, ["POST"]),
+        ("/v1/models/{model_id}/predict", predict, ["POST"]),
+        ("/v1/openapi.json", specification, ["GET"]),
+        ("/api/auth/signup", signup, ["POST"]),
+        ("/api/auth/login", login, ["POST"]),
+        ("/api/auth/logout", session, ["POST"]),
+        ("/api/auth/me", me, ["GET"]),
     ]
+    for path, endpoint, methods in routes:
+        private = path.startswith("/api/") and path not in public_workspace_paths
+        parameters = [{"name": name, "in": "path", "required": True, "schema": {"type": "string"}}
+                      for name in re.findall(r"\{(\w+)\}", path)]
+        extra = {"parameters": parameters} if parameters else {}
+        if endpoint in {signup, login}:
+            extra["requestBody"] = {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["email", "password"], "properties": {
+                    "email": {"type": "string", "format": "email", "maxLength": 254},
+                    "password": {"type": "string", "minLength": 12 if endpoint == signup else 1,
+                                 "maxLength": 128, "writeOnly": True}}}}}}
+        if private:
+            extra["security"] = [{"WorkspaceSession": []}, {"WorkspaceBearer": []}]
+        for method in methods:
+            success_status = 200
+            if endpoint in {signup, upload, upload_images, upload_text_examples, upload_image_archive, example}:
+                success_status = 201
+            elif endpoint in {create_run, prepare_export}:
+                success_status = 202
+            elif endpoint == keys:
+                success_status = {"POST": 201, "DELETE": 204}.get(method, 200)
+            app.add_api_route(path, endpoint, methods=[method], response_class=JSONResponse,
+                              dependencies=[Depends(require_workspace)] if private else [],
+                              include_in_schema=not path.startswith("/v1/"), openapi_extra=extra,
+                              status_code=success_status)
+        if "GET" in methods:
+            app.add_api_route(path, endpoint, methods=["HEAD"], include_in_schema=False,
+                              dependencies=[Depends(require_workspace)] if private else [])
+
+    generated_openapi = app.openapi
+
+    def combined_openapi():
+        document = generated_openapi()
+        public = openapi_document(rate_limit)
+        for path, operations in public["paths"].items():
+            document["paths"][path] = {method: {**operation, "security": public["security"]}
+                                       for method, operation in operations.items()}
+        document.setdefault("components", {}).setdefault("schemas", {}).update(public["components"]["schemas"])
+        document["components"].setdefault("securitySchemes", {}).update(public["components"]["securitySchemes"])
+        document["components"]["securitySchemes"].update({
+            "WorkspaceSession": {"type": "apiKey", "in": "cookie", "name": "ec_session"},
+            "WorkspaceBearer": {"type": "http", "scheme": "bearer",
+                                "description": "Account JWT or operator workspace token; not a classifier API key."},
+        })
+        return document
+
+    app.openapi = combined_openapi
     frontend = ROOT / "frontend/dist"
     if frontend.is_dir():
-        async def reference_page(request):
+        async def reference_page(request: Request):
             return FileResponse(frontend / "index.html")
-        routes.append(Route("/api-reference", reference_page))
-        routes.append(Route("/studio", reference_page))
-        routes.append(Route("/pricing", reference_page))
-        routes.append(Mount("/", app=StaticFiles(directory=frontend, html=True)))
+        for path in ("/api-reference", "/studio", "/pricing"):
+            app.add_api_route(path, reference_page, methods=["GET", "HEAD"], include_in_schema=False)
+        app.mount("/", StaticFiles(directory=frontend, html=True))
     else:
-        async def setup(request):
+        async def setup(request: Request):
             return Response("Build the frontend first: npm --prefix frontend ci && npm --prefix frontend run build", status_code=503)
-        routes.append(Route("/", setup))
-    app = Starlette(routes=routes, lifespan=lifespan,
-                    exception_handlers={ValueError: errors, KeyError: errors, HTTPException: errors})
+        app.add_api_route("/", setup, include_in_schema=False)
 
     async def access(request, call_next):
         request.state.request_id = uuid.uuid4().hex
         path = request.url.path
+        request.state.admin = is_admin(request)
+        request.state.user = accounts.user(request_token(request)) if not request.state.admin else None
         if path.startswith("/api/"):
-            if not admin_token and request.client and request.client.host not in {"127.0.0.1", "::1", "testclient"}:
-                return JSONResponse({"detail": "Configure workspace authentication before remote access"}, status_code=403)
             if request.method not in {"GET", "HEAD", "OPTIONS"}:
                 origin = request.headers.get("origin")
-                if origin and urlsplit(origin).netloc != request.headers.get("host"):
+                if origin and (urlsplit(origin).netloc != request.headers.get("host")
+                               or urlsplit(origin).scheme != request.url.scheme):
                     return JSONResponse({"detail": "Cross-origin workspace requests are not allowed"}, status_code=403)
-            if path not in {"/api/session", "/api/health", "/api/plans"} and not is_admin(request):
+            if path not in public_workspace_paths and not request.state.admin and request.state.user is None:
                 return JSONResponse({"detail": "Sign in to your workspace"}, status_code=401)
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
@@ -464,4 +605,5 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
 
     app.add_middleware(BaseHTTPMiddleware, dispatch=access)
     app.state.workspace = workspace
+    app.state.accounts = accounts
     return app

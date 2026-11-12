@@ -6,7 +6,7 @@ Base URL: the origin where your service is hosted, for example `https://your-dom
 
 ## Authentication
 
-Create an API key under **Connect your decision model** on a trained classifier's results page. Send `Authorization: Bearer YOUR_API_KEY` with every request. Each key permits decisions, batch prediction, and metadata access for one classifier only. Workspace access tokens are for administration and cannot replace classifier API keys.
+Create an API key under **Connect your decision model** on a trained classifier's results page. Send `Authorization: Bearer YOUR_API_KEY` with every request. Each key permits decisions, batch prediction, and metadata access for one classifier only. Account JWTs, browser session cookies, and operator workspace tokens cannot replace classifier API keys. Studio signup and login use the separate [workspace authentication API](authentication.md).
 
 Keys are shown once, stored as hashes, and can be revoked immediately. Keep keys in server environment variables rather than browser applications or source control.
 

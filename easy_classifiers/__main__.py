@@ -1,5 +1,4 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -44,8 +43,6 @@ def main():
         parser.error("--batch-size and --threads must be positive")
     try:
         if args.command == "serve":
-            if args.host not in {"127.0.0.1", "localhost", "::1"} and not os.environ.get("EASY_CLASSIFIERS_ADMIN_TOKEN"):
-                raise ValueError("Set EASY_CLASSIFIERS_ADMIN_TOKEN before serving on a public interface")
             import uvicorn
             from .web import create_app
 

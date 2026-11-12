@@ -59,7 +59,8 @@ The product name is **sortfish**. The Python module remains `easy_classifiers`, 
 | `easy_classifiers/classifier.py` | Reusable in-process predictions. |
 | `easy_classifiers/decisions.py` | Validation and typed views of a classifier's learned label probabilities. |
 | `easy_classifiers/workspace.py`, `web_worker.py` | Persistent datasets, training jobs, keys, and sessions. |
-| `easy_classifiers/web.py`, `reference.py`, `plans.py` | Workspace routes, hosted predictions, OpenAPI, and server-controlled plan limits. |
+| `easy_classifiers/auth.py` | Email/password accounts, Argon2id hashes, revocable JWT sessions, authentication rate limits, and resource ownership. |
+| `easy_classifiers/web.py`, `reference.py`, `plans.py` | FastAPI workspace routes and authorization dependencies, hosted predictions, OpenAPI, and server-controlled plan limits. |
 | `easy_classifiers/exports.py`, `bundle_runtime.py` | Portable Python and ONNX bundles; image_exports.py and image_bundle_runtime.py cover image bundles. |
 | `frontend/src/` | Public homepage, pricing, Builder, classifier library, developer tools, and API reference page. |
 | `tests/`, `frontend/tests/` | Python, interface, integration, and browser checks, including manual text entry and ZIP image imports. |

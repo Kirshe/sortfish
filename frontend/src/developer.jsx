@@ -129,7 +129,7 @@ export function ApiReference({ models = [], rateLimit = 60 }) {
         {!selectedModel && <label className="field-label">Example input<select value={exampleType} onChange={event => setExampleType(event.target.value)}><option value="text">Text</option><option value="image">Images</option></select></label>}
         <ApiSamples modelId={modelId} labels={selectedModel?.labels || selectedModel?.result?.labels} inputType={inputType} />
       </section>
-      <section id="authentication" className="panel"><h2>Authentication</h2><p>Send your classifier’s API key with every request. Each key grants prediction and metadata access to one classifier. Workspace access tokens are used to manage the workspace; use a classifier API key for these endpoints.</p><CodeBlock language="http" code="Authorization: Bearer YOUR_API_KEY" /><p>Keys are shown once at creation. Store them as server environment variables. Revoke a key from the classifier’s results page to disable it immediately. API keys do not grant training, export, or workspace access.</p></section>
+      <section id="authentication" className="panel"><h2>Authentication</h2><p>Send your classifier’s API key with every request. Each key grants prediction and metadata access to one classifier. Sign in to Studio to manage your classifiers; use a classifier API key for these endpoints.</p><CodeBlock language="http" code="Authorization: Bearer YOUR_API_KEY" /><p>Keys are shown once at creation. Store them as server environment variables. Revoke a key from the classifier’s results page to disable it immediately. API keys do not grant training, export, or workspace access.</p></section>
       <section id="decisions" className="panel"><span className="endpoint"><b>POST</b> /v1/systemone</span><h2>Typed decisions from your examples</h2><p>Send <code>model</code> (the classifier ID or name from GET /v1/models), <code>state</code>, and a map of 1–100 named <code>questions</code>. Answers use the same names. This endpoint supports text classifiers. Use the multipart prediction endpoint for images. A text state is passed directly to the classifier. Objects and arrays use compact JSON with sorted keys and literal Unicode; train on that same representation.</p>
         <div className="table-scroll"><table><thead><tr><th>Type</th><th>Criteria</th><th>Answer</th></tr></thead><tbody><tr><td>choice</td><td>An object with every trained label as a key. Descriptions are optional.</td><td>choice, probabilities, confidence</td></tr><tr><td>noul</td><td>A binary classifier. Map true and false to the two label strings; omit criteria for true/false or yes/no labels.</td><td>noul: the probability of the true label</td></tr><tr><td>score</td><td>An array listing every trained label once, in score order (2–10 levels).</td><td>score, legend, probabilities, confidence</td></tr></tbody></table></div>
         <CodeBlock language="json · example response" code={JSON.stringify({ model: modelId, answers: { decision: { type: "choice", choice: "billing", probabilities: { billing: 0.92, shipping: 0.05, technical: 0.03 }, confidence: 0.92 } }, usage: { input_tokens: 9, output_tokens: 0 } }, null, 2)} />
@@ -145,9 +145,35 @@ export function ApiReference({ models = [], rateLimit = 60 }) {
   </div>;
 }
 
-export function WorkspaceLogin({ post, onAuthenticated }) {
+export function WorkspaceLogin({ post, onAuthenticated, adminAvailable = false }) {
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  return <main className="login-page"><form className="panel" onSubmit={async event => { event.preventDefault(); setBusy(true); setError(""); try { await post("/session", { token }); setToken(""); onAuthenticated(); } catch (e) { setError(e.message); } finally { setBusy(false); } }}><div className="eyebrow">sortfish</div><h1>Open your workspace.</h1><p>Enter the workspace access token supplied by your administrator.</p><label className="field-label">Workspace access token<input className="text-input" type="password" autoComplete="current-password" value={token} onChange={event => setToken(event.target.value)} required /></label>{error && <p role="alert" className="inline-error">{error}</p>}<button className="button primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button><a className="text-link" href="/api-reference">Read the API reference ↗</a></form></main>;
+  const signup = mode === "signup";
+  const admin = mode === "admin";
+  const changeMode = value => { setMode(value); setError(""); setPassword(""); setToken(""); };
+  return <main className="login-page"><form className="panel" onSubmit={async event => {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const session = await post(admin ? "/session" : `/auth/${mode}`, admin ? { token } : { email, password });
+      setPassword(""); setToken(""); onAuthenticated(session);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }}>
+    <a className="eyebrow" href="/">sortfish</a>
+    <h1>{signup ? "Create your account." : admin ? "Administrator sign in." : "Welcome back."}</h1>
+    <p>{signup ? "Save your datasets, train classifiers, and return to your work." : admin ? "Enter the workspace access token supplied by your administrator." : "Sign in to continue building your classifiers."}</p>
+    {admin ? <label className="field-label">Workspace access token<input className="text-input" type="password" autoComplete="current-password" value={token} onChange={event => setToken(event.target.value)} disabled={busy} required /></label> : <>
+      <label className="field-label" htmlFor="account-email">Email<input id="account-email" className="text-input" type="email" autoComplete="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} required /></label>
+      <label className="field-label" htmlFor="account-password">Password<input id="account-password" className="text-input" type="password" autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 12 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={busy} required aria-describedby={signup ? "password-help" : undefined} /></label>
+      {signup && <p id="password-help" className="password-help">Use 12 to 128 characters.</p>}
+    </>}
+    {error && <p role="alert" className="inline-error">{error}</p>}
+    <button className="button primary" disabled={busy}>{busy ? (signup ? "Creating account…" : "Signing in…") : signup ? "Create account" : "Sign in"}</button>
+    <button type="button" className="text-link" disabled={busy} onClick={() => changeMode(signup || admin ? "login" : "signup")}>{signup || admin ? "Back to sign in" : "Create an account"}</button>
+    {adminAvailable && !admin && <button type="button" className="text-link" disabled={busy} onClick={() => changeMode("admin")}>Administrator sign in</button>}
+    <a className="text-link" href="/api-reference">Read the API reference ↗</a>
+  </form></main>;
 }

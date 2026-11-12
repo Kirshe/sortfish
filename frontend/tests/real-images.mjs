@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { chromium } from "playwright";
+import { createBrowserAccount } from "./accounts.mjs";
 
 const root = resolve("..");
 const manifestPath = resolve(process.env.IMAGE_SMOKE_MANIFEST || join(root, ".cache/image-flow-real-photos/manifest.json"));
@@ -26,6 +27,12 @@ const baseURL = process.env.EASY_CLASSIFIERS_URL || "http://127.0.0.1:8000";
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}) });
 const errors = [];
 let page, modelId, keyId, apiKey;
+
+async function workspaceFetch(url, options = {}) {
+  const cookies = await page.context().cookies(baseURL);
+  const cookie = cookies.filter(item => item.name === "ec_session").map(item => `${item.name}=${item.value}`).join("; ");
+  return fetch(url, { ...options, headers: { ...options.headers, Cookie: cookie } });
+}
 
 function imageForm(selected) {
   const form = new FormData();
@@ -66,6 +73,7 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(`${baseURL}/studio`);
+  await createBrowserAccount(page);
   await page.getByRole("button", { name: "Image classification", exact: true }).click();
   await page.locator(".image-dataset-panel").waitFor();
   assert.equal(await page.locator(".image-label-card").count(), 2);
@@ -77,7 +85,7 @@ try {
   const oneClass = imageForm(dataset.filter(image => image.label === "cat"));
   oneClass.append("name", "Rejected single-class test");
   oneClass.append("manifest", JSON.stringify(dataset.filter(image => image.label === "cat").map(() => ({ label: "cat" }))));
-  const rejected = await fetch(`${baseURL}/api/datasets/images`, { method: "POST", body: oneClass });
+  const rejected = await workspaceFetch(`${baseURL}/api/datasets/images`, { method: "POST", body: oneClass });
   assert.equal(rejected.status, 422);
   assert.match((await rejected.json()).detail, /at least two distinct labels/);
   await page.locator("#project-name").fill("Internet photos: cats and dogs");
@@ -96,7 +104,7 @@ try {
   await page.getByRole("button", { name: "Train classifier", exact: true }).click();
   await page.getByRole("region", { name: "Image playground", exact: true }).waitFor({ timeout: 120000 });
   modelId = await page.locator('.developer-panel input[readonly]').inputValue();
-  const report = await (await fetch(`${baseURL}/api/models/${modelId}/report`)).json();
+  const report = await (await workspaceFetch(`${baseURL}/api/models/${modelId}/report`)).json();
   assert.deepEqual(report.labels, ["cat", "dog"]);
   assert.equal(report.train.messages, 16); assert.equal(report.test.messages, 4);
   await page.locator('.playground-panel input[type="file"]').setInputFiles(external.map(image => image.path));
@@ -110,7 +118,7 @@ try {
   await page.locator(".new-key code").waitFor();
   apiKey = await page.locator(".new-key code").textContent();
   await page.getByRole("button", { name: /I’ve saved it/ }).click();
-  keyId = (await (await fetch(`${baseURL}/api/models/${modelId}/keys`)).json()).keys.find(key => key.name === "Real-photo flow check").id;
+  keyId = (await (await workspaceFetch(`${baseURL}/api/models/${modelId}/keys`)).json()).keys.find(key => key.name === "Real-photo flow check").id;
   const response = await fetch(`${baseURL}/v1/models/${modelId}/predict`, { method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: imageForm(external) });
   assert.equal(response.status, 200);
   const predictions = (await response.json()).predictions;
@@ -153,6 +161,6 @@ try {
   await writeFile(join(output, "report.json"), JSON.stringify(summary, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
 } finally {
-  if (modelId && keyId) await fetch(`${baseURL}/api/models/${modelId}/keys/${keyId}`, { method: "DELETE" }).catch(() => {});
+  if (modelId && keyId) await workspaceFetch(`${baseURL}/api/models/${modelId}/keys/${keyId}`, { method: "DELETE" }).catch(() => {});
   await browser.close();
 }

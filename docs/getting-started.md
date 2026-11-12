@@ -13,7 +13,7 @@ npm --prefix frontend ci
 
 After the initial setup, use `./run.sh` to rebuild the frontend and start the service. The script uses the project virtual environment and passes arguments to `serve`, for example `./run.sh --port 8080`. Press Ctrl+C to stop the service and its training worker.
 
-Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
+Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Studio** (or visit `/studio`). Choose **Create an account** and enter your email and a password of 12–128 characters. Returning users sign in. Historical data remains accessible through optional administrator sign-in; see [accounts and authentication](authentication.md). The first training run downloads the prediction files; later runs reuse the cache. Training and prediction run on CPU by default. Accounts, data, immutable training snapshots, API-key hashes, and run history live in `.web/`; downloaded prediction files live in `.cache/`. Keep both directories to preserve your workspace.
 
 New to Studio? Start the optional **Image tutorial** or **Text tutorial** to learn with a fish dataset. You’ll review and validate labeled examples, train a new classifier, inspect its evaluation, and make a prediction. Choose **Skip tutorial** to use your own data immediately. See the [Studio training tutorial](fish-examples.md) for details.
 

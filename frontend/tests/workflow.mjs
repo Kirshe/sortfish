@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { createBrowserAccount } from "./accounts.mjs";
 
 const baseURL = process.env.EASY_CLASSIFIERS_URL || "http://127.0.0.1:8000";
 const browser = await chromium.launch({
@@ -33,6 +34,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("link", { name: "Build your first classifier" }).click();
   await page.waitForURL("**/studio");
+  const account = await createBrowserAccount(page);
   // The tutorial creates a dataset and trains a new classifier through the normal flow.
   const startingRuns = (await (await page.request.get(`${baseURL}/api/workspace`)).json()).runs.length;
   await page.locator('.tutorial-welcome').waitFor();
@@ -251,9 +253,18 @@ print(base64.b64encode(output.getvalue()).decode())`;
   await page.locator(".prediction-result").waitFor({ timeout: 60000 });
   assert.equal(await page.locator(".score-row").count(), 2);
 
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("heading", { name: "Welcome back.", exact: true }).waitFor();
+  await page.getByLabel("Email", { exact: true }).fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.locator(".text-dataset-panel").waitFor();
+  await page.getByRole("button", { name: /Your classifiers/ }).click();
+  await page.locator(".model-card").filter({ hasText: "Support ticket routing" }).first().waitFor();
+
   assert.deepEqual(errors, [], "Browser reported JavaScript errors");
   console.log(
-    "Passed: optional image/text training tutorials, manual text and images, CSV and ZIP imports, validation retries, draft retention, training, prediction, exports, and mobile layout.",
+    "Passed: account signup, sign out and sign in, optional image/text training tutorials, manual text and images, CSV and ZIP imports, validation retries, draft retention, training, prediction, exports, and mobile layout.",
   );
 } finally {
   await browser.close();

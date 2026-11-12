@@ -1,6 +1,6 @@
 # Workspace architecture
 
-The React/Vite Studio connects to a Starlette API. A separate serial worker trains classifiers. SQLite stores datasets, runs, sessions, API-key hashes, and rate-limit buckets. Files store immutable training snapshots and prediction artifacts.
+The React/Vite Studio connects to a FastAPI API. A separate serial worker trains classifiers. SQLite stores dataset metadata, runs, accounts, password hashes, ownership records, sessions, API-key hashes, and rate-limit buckets. Files store uploaded datasets, immutable training snapshots, and prediction artifacts.
 
 ## Development
 
@@ -23,13 +23,17 @@ Exports are prepared in a thread pool, serialized within the server process, and
 
 ## Private workspace routes
 
-Hosted deployments require a workspace access token for all `/api/` routes except `/api/health`, `/api/plans`, and the session handshake. Browser login creates a 12-hour HttpOnly session cookie. Non-browser administration may send the workspace access token as a bearer token. Unsafe cross-origin workspace requests are rejected.
+Local and hosted deployments require an account session for private `/api/` routes. Signup and login create a revocable 12-hour JWT in an HttpOnly cookie. Ownership checks restrict datasets, runs, exports, and key management to their owner. The optional operator token retains access to all existing and account-owned data. Health, plans, session status, signup, login, and logout are public; unsafe cross-origin workspace requests are rejected. See [accounts and authentication](authentication.md) for the full contract and limits. FastAPI's combined schema and interactive documentation require login at `/api/openapi.json` and `/api/docs`; the prediction-only schema remains public at `/v1/openapi.json`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | GET | `/api/plans` | Public plan catalog and billing availability; no workspace login required. |
 | GET | `/api/health` | Server and worker status. |
-| GET / POST / DELETE | `/api/session` | Read auth status, sign in, or revoke the browser session. |
+| GET / POST / DELETE | `/api/session` | Read auth status, operator sign-in, or revoke the browser session. |
+| POST | `/api/auth/signup` | Create an email/password account and sign in. |
+| POST | `/api/auth/login` | Sign in to an existing account. |
+| POST | `/api/auth/logout` | Immediately revoke the current session. |
+| GET | `/api/auth/me` | Read the current account or operator identity. |
 | GET | `/api/workspace` | Runs, included classifiers, configuration, and examples. |
 | POST | `/api/datasets` | Upload `{name, filename, csv}` for text. |
 | POST | `/api/datasets/text` | Validate and save manual `{name, examples: [{text, label, group_id?}]}` using normal CSV validation and grouping. |

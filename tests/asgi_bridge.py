@@ -51,7 +51,8 @@ async def download_to_disk(app, request, destination):
         scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
                  "http_version": "1.1", "method": request.method, "scheme": request.url.scheme,
                  "path": request.url.path, "raw_path": request.url.raw_path.split(b"?", 1)[0],
-                 "query_string": request.url.query, "root_path": "", "headers": request.headers.raw,
+                 "query_string": request.url.query, "root_path": "",
+                 "headers": [(name.lower(), value) for name, value in request.headers.raw],
                  "server": (request.url.host, request.url.port or 80), "client": ("127.0.0.1", 12345)}
         await app(scope, receive, send)
     return {"status": status, "saved": status == 200,
@@ -71,12 +72,12 @@ async def main(workspace, cache_dir):
     stack = AsyncExitStack()
     app = None
 
-    async def open_app():
+    async def open_app(cookies=None):
         nonlocal app
         app = create_app(workspace, cache_dir)
         await stack.enter_async_context(app.router.lifespan_context(app))
         return await stack.enter_async_context(httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://classifier.test",
+            transport=httpx.ASGITransport(app=app), base_url="http://classifier.test", cookies=cookies,
         ))
 
     try:
@@ -94,9 +95,10 @@ async def main(workspace, cache_dir):
                         respond({"id": request_id, "closed": True})
                         break
                     if request.get("operation") == "restart":
+                        cookies = client.cookies
                         await stack.aclose()
                         stack = AsyncExitStack()
-                        client = await open_app()
+                        client = await open_app(cookies)
                         respond({"id": request_id, "restarted": True})
                         continue
                     if request.get("download_to"):

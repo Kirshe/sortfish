@@ -44,6 +44,9 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.encoder_patch.start()
         self.workspace = self.app.state.workspace
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://test")
+        response = await self.client.post("/api/auth/signup", json={
+            "email": "workflow@example.com", "password": "placeholder-workflow-password"})
+        self.assertEqual(response.status_code, 201)
 
     async def asyncTearDown(self):
         self.heartbeat.cancel()

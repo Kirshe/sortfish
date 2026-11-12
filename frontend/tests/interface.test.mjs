@@ -75,7 +75,7 @@ async function waitFor(fn, message = "UI did not update") {
   }
 }
 
-function setup(handler, path = "/studio") {
+function setup(handler, path = "/studio", session = { required: false, authenticated: true }) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="root"></div></body></html>',
     {
@@ -89,11 +89,11 @@ function setup(handler, path = "/studio") {
   dom.window.fetch = async (url, options = {}) => {
     const payload = options.body ? (options.body instanceof dom.window.FormData ? options.body : JSON.parse(options.body)) : undefined;
     calls.push({ url, payload });
-    const result = url === "/api/session" ? { required: false, authenticated: true }
+    const result = url === "/api/session" && !options.method ? session
       : url.endsWith("/keys") && !payload ? { keys: [] } : await handler(url, payload, options);
     return {
       ok: !result.error,
-      status: result.error ? 422 : 200,
+      status: result.status || (result.error ? 422 : 200),
       json: async () => (result.error ? { detail: result.error } : result),
     };
   };
@@ -654,5 +654,76 @@ test('tutorial example responses cannot overwrite a new classifier after exit', 
     assert.equal(ui.document.querySelector('.tutorial-guide'), null);
     assert.equal(ui.document.querySelector('#project-name').value, '');
     assert.ok(!ui.document.querySelector('.ready-note'));
+  } finally { ui.dom.window.close(); }
+});
+
+test("account signup validates credentials, opens Studio, and clears private drafts on sign out", async () => {
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/auth/signup") {
+      assert.deepEqual(payload, { email: "person@example.com", password: "placeholder-account-password" });
+      return { authenticated: true, user: { id: "person-1", email: payload.email } };
+    }
+    if (url === "/api/workspace") return { runs: [], models: [], user: { email: "person@example.com" } };
+    if (url === "/api/auth/logout") return { ok: true };
+    if (url === "/api/auth/login") return { authenticated: true, user: { id: "person-2", email: payload.email } };
+    throw new Error(url);
+  }, "/studio", { required: true, authenticated: false });
+  try {
+    await waitFor(() => ui.document.querySelector("h1")?.textContent === "Welcome back.");
+    assert.equal(ui.document.querySelector('input[type="email"]').autocomplete, "email");
+    ui.button("Create an account").click();
+    await waitFor(() => ui.document.querySelector("h1")?.textContent === "Create your account.");
+    assert.equal(ui.document.querySelector("#account-password").minLength, 12);
+    assert.equal(ui.document.querySelector("#account-password").autocomplete, "new-password");
+    ui.input("#account-email", "person@example.com");
+    ui.input("#account-password", "placeholder-account-password");
+    ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    ui.input("#project-name", "Private draft");
+    ui.button("Sign out").click();
+    await waitFor(() => ui.document.querySelector("h1")?.textContent === "Welcome back.");
+    ui.input("#account-email", "other@example.com");
+    ui.input("#account-password", "placeholder-other-password");
+    ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    assert.equal(ui.document.querySelector("#project-name").value, "");
+    assert.ok(!ui.document.body.textContent.includes("Private draft"));
+  } finally { ui.dom.window.close(); }
+});
+
+test("invalid account login stays on the form and shows the backend error", async () => {
+  const ui = setup(async url => {
+    if (url === "/api/auth/login") return { error: "Invalid email or password", status: 401 };
+    throw new Error(url);
+  }, "/studio", { required: true, authenticated: false });
+  try {
+    await waitFor(() => ui.document.querySelector("#account-email"));
+    ui.input("#account-email", "person@example.com");
+    ui.input("#account-password", "placeholder-wrong-password");
+    ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => ui.document.querySelector('[role="alert"]'));
+    assert.equal(ui.document.querySelector('[role="alert"]').textContent, "Invalid email or password");
+    assert.equal(ui.document.querySelector("h1").textContent, "Welcome back.");
+    assert.ok(!ui.calls.some(call => call.url === "/api/workspace"));
+  } finally { ui.dom.window.close(); }
+});
+
+test("operator login remains available when configured", async () => {
+  const ui = setup(async (url, payload) => {
+    if (url === "/api/session") {
+      assert.deepEqual(payload, { token: "placeholder-operator-token" });
+      return { authenticated: true, admin: true };
+    }
+    if (url === "/api/workspace") return { runs: [], models: [], admin: true };
+    throw new Error(url);
+  }, "/studio", { required: true, authenticated: false, admin_login_available: true });
+  try {
+    await waitFor(() => ui.document.querySelector("#account-email"));
+    ui.button("Administrator sign in").click();
+    await waitFor(() => ui.document.querySelector("h1").textContent === "Administrator sign in.");
+    ui.input('input[type="password"]', "placeholder-operator-token");
+    ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    await waitFor(() => ui.document.querySelector(".workspace-identity").textContent.includes("Administrator"));
   } finally { ui.dom.window.close(); }
 });

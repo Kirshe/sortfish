@@ -90,7 +90,7 @@ async function api(path, options = {}) {
   const data = await response
     .json()
     .catch(() => ({ detail: `Server returned ${response.status}` }));
-  if (response.status === 401 && path !== "/session") window.dispatchEvent(new Event("workspace-expired"));
+  if (response.status === 401 && path !== "/session" && !path.startsWith("/auth/")) window.dispatchEvent(new Event("workspace-expired"));
   if (!response.ok)
     throw new Error(
       typeof data.detail === "string"
@@ -107,6 +107,7 @@ function App() {
   const [workspace, setWorkspace] = useState({ runs: [], models: [] });
   const [stage, setStage] = useState(window.location.pathname === "/api-reference" ? "docs" : "data");
   const [authenticated, setAuthenticated] = useState(null);
+  const [sessionInfo, setSessionInfo] = useState({});
   const [dataset, setDataset] = useState(null);
   const [tutorial, setTutorial] = useState(null);
   const [showTutorialWelcome, setShowTutorialWelcome] = useState(() => !tutorialWasDismissed());
@@ -144,10 +145,10 @@ function App() {
   }, [stage]);
 
   useEffect(() => {
-    api("/session").then(data => setAuthenticated(data.authenticated))
+    api("/session").then(data => { setSessionInfo(data); setAuthenticated(data.authenticated); })
       .catch(e => { setError(e.message); setAuthenticated(false); });
     const changed = () => setStage(window.location.pathname === "/api-reference" ? "docs" : "data");
-    const expired = () => { setAuthenticated(false); setWorkspace({ runs: [], models: [] }); };
+    const expired = () => { reset(); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); };
     window.addEventListener("popstate", changed);
     window.addEventListener("workspace-expired", expired);
     return () => { window.removeEventListener("popstate", changed); window.removeEventListener("workspace-expired", expired); };
@@ -472,7 +473,7 @@ function App() {
 
   const exampleContent = !dataset && <ExampleChooser inputType={inputType} examples={workspace.examples} sampleLimit={plan.sample_limit} busy={Boolean(busy)} onLoad={loadExample} />;
 
-  if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} onAuthenticated={() => { setAuthenticated(true); setError(""); }} />;
+  if (authenticated === false && stage !== "docs") return <WorkspaceLogin post={post} adminAvailable={sessionInfo.admin_login_available} onAuthenticated={data => { reset(); setSessionInfo(current => ({ ...current, ...data })); setAuthenticated(true); }} />;
   if (authenticated === null && stage !== "docs") return <div className="login-page" role="status">Opening your workspace…</div>;
 
   return (
@@ -529,10 +530,12 @@ function App() {
             </nav>
             <div className="workspace-identity">
               <span>
-                <span className="status-dot" /> {workspace.hosted ? "Hosted workspace" : "Personal workspace"}
+                <span className="status-dot" /> {workspace.user?.email || (workspace.admin ? "Administrator" : "Your workspace")}
               </span>
-              {workspace.hosted && authenticated && <button className="text-link" onClick={async () => {
-                await api("/session", { method: "DELETE" }); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); setStage("data");
+              {authenticated && <button className="text-link" onClick={async () => {
+                try {
+                  await post("/auth/logout"); reset(); setAuthenticated(false); setWorkspace({ runs: [], models: [] });
+                } catch (e) { setError(e.message); }
               }}>Sign out</button>}
               <span className="avatar" aria-label="Workspace">
                 SF
