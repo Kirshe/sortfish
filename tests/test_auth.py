@@ -152,6 +152,11 @@ class AccountTests(unittest.IsolatedAsyncioTestCase):
     async def test_example_keys_are_private_and_account_jwts_do_not_authorize_predictions(self):
         await self.signup()
         await self.signup(self.other, "bob@example.com")
+        for client in (self.client, self.other):
+            library = (await client.get("/api/workspace")).json()
+            self.assertEqual(library["runs"], [])
+            self.assertEqual(library["models"], [])
+            self.assertIn("support-tickets", [item["id"] for item in library["examples"]])
         created = await self.client.post("/api/models/example-classifier/keys", json={"name": "App"})
         self.assertEqual(created.status_code, 201, created.text)
         key = created.json()

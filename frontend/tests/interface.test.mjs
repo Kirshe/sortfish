@@ -679,6 +679,8 @@ test("account signup validates credentials, opens Studio, and clears private dra
     ui.input("#account-password", "placeholder-account-password");
     ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    assert.equal(ui.document.querySelector(".avatar").textContent, "P");
+    assert.equal(ui.document.querySelector(".avatar").getAttribute("aria-label"), "Signed in as person@example.com");
     ui.input("#project-name", "Private draft");
     ui.button("Sign out").click();
     await waitFor(() => ui.document.querySelector("h1")?.textContent === "Welcome back.");
@@ -686,6 +688,8 @@ test("account signup validates credentials, opens Studio, and clears private dra
     ui.input("#account-password", "placeholder-other-password");
     ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+    assert.equal(ui.document.querySelector(".avatar").textContent, "O");
+    assert.equal(ui.document.querySelector(".avatar").getAttribute("aria-label"), "Signed in as other@example.com");
     assert.equal(ui.document.querySelector("#project-name").value, "");
     assert.ok(!ui.document.body.textContent.includes("Private draft"));
   } finally { ui.dom.window.close(); }
@@ -725,5 +729,42 @@ test("operator login remains available when configured", async () => {
     ui.document.querySelector("form").dispatchEvent(new ui.dom.window.Event("submit", { bubbles: true, cancelable: true }));
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     await waitFor(() => ui.document.querySelector(".workspace-identity").textContent.includes("Administrator"));
+    assert.equal(ui.document.querySelector(".avatar").textContent, "AD");
   } finally { ui.dom.window.close(); }
+});
+
+test("public API reference shows a sign-in link without an account avatar or private navigation", async () => {
+  const ui = setup(async url => { throw new Error(`Unexpected private request: ${url}`); }, "/api-reference", { required: true, authenticated: false });
+  try {
+    await waitFor(() => ui.document.querySelector('.workspace-identity a[href="/studio"]'));
+    assert.equal(ui.document.querySelector(".avatar"), null);
+    assert.equal(ui.document.querySelector(".workspace-identity").textContent, "Sign in");
+    assert.equal(ui.document.querySelector(".nav-count"), null);
+    assert.ok(!ui.document.querySelector(".topbar").textContent.includes("Your classifiers"));
+    assert.ok(!ui.document.querySelector(".topbar").textContent.includes("New classifier"));
+    assert.match(ui.document.querySelector(".workspace-breadcrumb").textContent, /Documentation/);
+    assert.ok(!ui.calls.some(call => call.url === "/api/workspace"));
+    assert.ok(ui.document.querySelector(".api-reference"));
+  } finally { ui.dom.window.close(); }
+});
+
+test("restored account identity comes from the session before workspace data loads", async () => {
+  let releaseWorkspace;
+  const waiting = new Promise(resolve => { releaseWorkspace = resolve; });
+  const ui = setup(async () => waiting, "/api-reference", {
+    required: true, authenticated: true, user: { email: "jane.doe+studio@example.com" },
+  });
+  try {
+    await waitFor(() => ui.document.querySelector(".avatar"));
+    assert.equal(ui.document.querySelector(".avatar").textContent, "JD");
+    assert.equal(ui.document.querySelector(".avatar").title, "jane.doe+studio@example.com");
+    releaseWorkspace({ runs: [], models: [] });
+    ui.button("Your classifiers").click();
+    await waitFor(() => ui.document.querySelector('[aria-label="No classifiers yet"]'));
+    assert.equal(ui.document.querySelector(".nav-count").textContent, "0");
+    assert.equal(ui.document.querySelectorAll(".model-card").length, 0);
+    assert.ok(!ui.document.body.textContent.includes("Credit & debit SMS"));
+    ui.button("Open Builder").click();
+    await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
+  } finally { releaseWorkspace({ runs: [], models: [] }); ui.dom.window.close(); }
 });

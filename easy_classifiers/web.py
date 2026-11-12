@@ -242,9 +242,9 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
         return JSONResponse({"user": request.state.user, "admin": request.state.admin})
 
     async def index(request: Request):
-        models = [{**metadata(model_id), "example": True} for model_id, item in LEGACY_MODELS.items()
-                  if (item["folder"] / "model.json").is_file()]
-        return JSONResponse({"runs": workspace.runs(owner_id(request)), "models": models,
+        # Keep the response field for older clients. Shipped example artifacts
+        # remain addressable by ID, but are not part of an account's library.
+        return JSONResponse({"runs": workspace.runs(owner_id(request)), "models": [],
                              "user": request.state.user, "admin": request.state.admin,
                              "encoder_cached": (cache_dir / "huggingface/models--Alibaba-NLP--gte-modernbert-base/snapshots").is_dir(),
                              "image_encoder_cached": (cache_dir / "huggingface/models--facebook--dinov2-small/snapshots").is_dir(),

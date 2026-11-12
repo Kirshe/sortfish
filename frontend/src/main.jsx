@@ -103,6 +103,11 @@ const post = (path, data = {}) =>
   api(path, { method: "POST", body: JSON.stringify(data) });
 const sendImages = (path, data) => api(path, { method: "POST", body: data });
 
+function accountInitials(email) {
+  const parts = email.split("@")[0].match(/[\p{L}\p{N}]+/gu) || [];
+  return parts.slice(0, 2).map(part => Array.from(part)[0]).join("").toUpperCase() || "U";
+}
+
 function App() {
   const [workspace, setWorkspace] = useState({ runs: [], models: [] });
   const [stage, setStage] = useState(window.location.pathname === "/api-reference" ? "docs" : "data");
@@ -148,7 +153,7 @@ function App() {
     api("/session").then(data => { setSessionInfo(data); setAuthenticated(data.authenticated); })
       .catch(e => { setError(e.message); setAuthenticated(false); });
     const changed = () => setStage(window.location.pathname === "/api-reference" ? "docs" : "data");
-    const expired = () => { reset(); setAuthenticated(false); setWorkspace({ runs: [], models: [] }); };
+    const expired = () => clearSession();
     window.addEventListener("popstate", changed);
     window.addEventListener("workspace-expired", expired);
     return () => { window.removeEventListener("popstate", changed); window.removeEventListener("workspace-expired", expired); };
@@ -201,6 +206,13 @@ function App() {
       clearInterval(timer);
     };
   }, [run?.id, run?.status, authenticated]);
+
+  function clearSession() {
+    reset();
+    setAuthenticated(false);
+    setSessionInfo(current => ({ ...current, authenticated: false, user: null, admin: false }));
+    setWorkspace({ runs: [], models: [] });
+  }
 
   function reset() {
     setTutorial(null);
@@ -470,6 +482,10 @@ function App() {
   const plan = workspace.plan || { id: "free", name: "Free", sample_limit: 20 };
   const imageModel = report?.input_type === "image";
   const exampleUnit = (stage === "results" ? imageModel : inputType === "image") ? "images" : "texts";
+  const accountUser = sessionInfo.user || workspace.user;
+  const accountAdmin = sessionInfo.admin || workspace.admin;
+  const accountLabel = accountUser?.email || (accountAdmin ? "Administrator" : "Your account");
+  const avatar = accountUser?.email ? accountInitials(accountUser.email) : accountAdmin ? "AD" : "U";
 
   const exampleContent = !dataset && <ExampleChooser inputType={inputType} examples={workspace.examples} sampleLimit={plan.sample_limit} busy={Boolean(busy)} onLoad={loadExample} />;
 
@@ -501,7 +517,7 @@ function App() {
               >
                 Builder
               </button>
-              <button
+              {authenticated && <button
                 className={`nav-item ${stage === "library" ? "active" : ""}`}
                 aria-current={stage === "library" ? "page" : undefined}
                 onClick={() => {
@@ -519,33 +535,31 @@ function App() {
                     workspace.runs.filter((item) => item.status === "succeeded").length + workspace.models.length
                   }
                 </span>
-              </button>
+              </button>}
               <a href="/api-reference" className={`nav-item ${stage === "docs" ? "active" : ""}`} aria-current={stage === "docs" ? "page" : undefined} onClick={event => {
                 event.preventDefault(); navigation.current += 1; setTutorial(null); setRun(null); setError("");
                 window.history.pushState({}, "", "/api-reference"); setStage("docs");
               }}>API reference</a>
-              <button className="button secondary header-new" onClick={reset}>
+              {authenticated && <button className="button secondary header-new" onClick={reset}>
                 <Icon name="plus" size={15} /> New classifier
-              </button>
+              </button>}
             </nav>
             <div className="workspace-identity">
-              <span>
-                <span className="status-dot" /> {workspace.user?.email || (workspace.admin ? "Administrator" : "Your workspace")}
-              </span>
-              {authenticated && <button className="text-link" onClick={async () => {
-                try {
-                  await post("/auth/logout"); reset(); setAuthenticated(false); setWorkspace({ runs: [], models: [] });
-                } catch (e) { setError(e.message); }
-              }}>Sign out</button>}
-              <span className="avatar" aria-label="Workspace">
-                SF
-              </span>
+              {authenticated ? <>
+                <span><span className="status-dot" /><span className="account-name">{accountLabel}</span></span>
+                <button className="text-link" onClick={async () => {
+                  try { await post("/auth/logout"); clearSession(); }
+                  catch (e) { setError(e.message); }
+                }}>Sign out</button>
+                <span className="avatar" aria-label={`Signed in as ${accountLabel}`} title={accountLabel}>{avatar}</span>
+              </> : authenticated === false ? <a className="button secondary small" href="/studio">Sign in</a>
+                : <span role="status">Checking session…</span>}
             </div>
           </div>
         </header>
         <main>
           <div className="workspace-breadcrumb">
-            <span>Workspace</span>
+            <span>{stage === "docs" ? "Documentation" : "Workspace"}</span>
             <span aria-hidden="true">/</span>
             <strong>
               {stage === "docs" ? "API reference" : stage === "library"
@@ -581,6 +595,11 @@ function App() {
                   <Icon name="plus" size={17} /> Create a classifier
                 </button>
               </div>
+              {workspace.runs.length === 0 && workspace.models.length === 0 && <section className="panel" aria-label="No classifiers yet">
+                <h2>Create your first classifier.</h2>
+                <p>Start with your own labeled examples or choose a sample dataset in the Builder.</p>
+                <button className="button secondary" onClick={reset}>Open Builder</button>
+              </section>}
               <div className="library-grid">
                 {[...workspace.runs, ...workspace.models].map((item) => (
                   <button
@@ -1390,7 +1409,7 @@ function App() {
           )}
           <footer className="page-footer">
             <span>
-              <span className="status-dot" /> Your classifiers stay in your workspace.
+              {authenticated ? <><span className="status-dot" /> Your classifiers stay in your workspace.</> : "Train a classifier in Studio to get started."}
             </span>
             <span>sortfish · Studio</span>
           </footer>
