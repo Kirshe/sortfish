@@ -57,8 +57,9 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     <DatasetHeader inputType="image" name={name} setName={setName} mode={mode} onModeChange={value => { setError(""); onModeChange(value); }} busy={busy || working} />
     {providedDataset ? <><p className="mapping-note">The example dataset is loaded below. Each photo has a label. Review the examples, then validate the dataset.</p>{!dataset?.summary && <button className="button secondary" disabled={working} onClick={onValidate}>Validate dataset</button>}</> : mode === "import" ? <>
       <DatasetFilePicker format="ZIP" filename={archive?.name} ready={Boolean(dataset?.summary)} busy={busy || working} sampleLimit={sampleLimit} onError={setError} onFile={file => { setArchive(file); setError(""); onInvalidate(); }} />
-      <p className="mapping-note">Include one CSV with <code>filename,label</code> columns and the image files it lists. Paths are relative to the CSV. An optional <code>group_id</code> keeps related images together. Only listed images are imported.</p>
-      <pre className="dataset-format-example">{"filename,label\nimages/cat.jpg,cat\nimages/dog.jpg,dog"}</pre>
+      <p className="mapping-note"><strong>Simplest ZIP: one folder per label.</strong> Put JPEG, PNG, or static WebP files directly inside each label folder. Put those folders at the ZIP root or inside one common parent folder. No CSV is needed.</p>
+      <pre className="dataset-format-example">{"cat/one.jpg\ndog/two.png"}</pre>
+      <p className="mapping-note"><strong>Need groups for related photos?</strong> Include one CSV with <code>filename,label</code> and optional <code>group_id</code> columns. File paths are relative to the CSV. When a CSV is present, only the listed images are imported.</p>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button className="button primary" disabled={!archive || busy || working} onClick={importArchive}>{busy ? "Checking examples…" : "Validate ZIP dataset"}</button>
     </> : <>

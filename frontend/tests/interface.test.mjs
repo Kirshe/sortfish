@@ -158,7 +158,7 @@ test("CSV upload, mapping, training completion, evaluation, batch prediction, an
     ui.button("Import file").click();
     await waitFor(() => ui.document.querySelector(".drop-zone"));
     assert.equal(ui.document.querySelector(".sidebar"), null);
-    assert.match(ui.document.querySelector("h1").textContent, /Teach it your/);
+    assert.match(ui.document.querySelector("h1").textContent, /Train your own classifier/);
     assert.equal(
       ui.document.querySelectorAll('.topbar nav[aria-label="Main navigation"]')
         .length,
@@ -370,16 +370,19 @@ test("homepage explains the product, has tiered pricing, and opens Studio", asyn
   }, "/");
   try {
     await waitFor(() => ui.document.querySelector(".home-hero"));
-    assert.match(ui.document.querySelector("h1").textContent, /Your decisions/);
+    assert.match(ui.document.querySelector("h1").textContent, /Text and image classifiers/);
     assert.equal(ui.document.querySelectorAll(".home-price-card").length, 3);
     assert.match(ui.document.querySelector(".home-price-card").textContent, /20 samples per dataset/);
     assert.equal(ui.document.querySelectorAll(".home-price-card button:disabled").length, 2);
     assert.ok(!ui.calls.some(call => call.url === "/api/session"));
     await waitFor(() => ui.document.title.includes("sortfish"));
-    assert.ok(!ui.document.querySelector('.home-example-photo'));
     ui.document.querySelector('button[aria-label="Try shipping example"]').click();
     await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Shipping"));
-    assert.ok(!ui.document.querySelector('.home').textContent.toLowerCase().includes('goldfish'));
+    ui.button("Fish photos").click();
+    await waitFor(() => ui.document.querySelector('button[aria-label="Try clownfish example"]'));
+    ui.document.querySelector('button[aria-label="Try clownfish example"]').click();
+    await waitFor(() => ui.document.querySelector(".home-example-result strong").textContent.includes("Clownfish"));
+    assert.equal(ui.document.querySelector(".home-example-photo").getAttribute("src"), "/example-images/clownfish-1.jpg");
     ui.document.querySelector('.home-hero a[href="/studio"]').click();
     await waitFor(() => ui.document.querySelector(".text-dataset-panel"));
     assert.equal(ui.dom.window.location.pathname, "/studio");
@@ -440,7 +443,6 @@ test("image labels, multipart upload, training, image playground, and applicable
     await waitFor(() => ui.document.querySelector(".image-dataset-panel"));
     assert.equal(ui.document.querySelectorAll(".image-label-card").length, 2);
     assert.match(ui.document.querySelector(".image-labels legend").textContent, /minimum 2/);
-    assert.match(ui.document.body.textContent, /do not need three classes/);
     ui.input("#project-name", "Photo sorting");
     ui.input('input[aria-label="Label 1 name"]', "Red");
     ui.input('input[aria-label="Label 2 name"]', "Blue");
@@ -552,7 +554,9 @@ test("text and image imports share the entry controls and ZIP validation shows i
     ui.button("Image classification").click();
     await waitFor(() => ui.document.querySelector('[aria-label="Upload ZIP file"]'));
     assert.equal(ui.button("Import file").getAttribute("aria-pressed"), "true");
-    assert.match(ui.document.body.textContent, /filename,label/);
+    const zipInstructions = ui.document.querySelector(".image-dataset-panel").textContent;
+    assert.match(zipInstructions, /one folder per label/);
+    assert.match(zipInstructions, /filename,label.*group_id/);
     const field = ui.document.querySelector('[aria-label="Upload ZIP file"]');
     Object.defineProperty(field, "files", { value: [new ui.dom.window.File(["ZIP fixture"], "Photos.zip", { type: "application/zip" })] });
     field.dispatchEvent(new ui.dom.window.Event("change", { bubbles: true }));

@@ -5,8 +5,8 @@ Train a classifier to assign one of your labels to each image, then use it throu
 ## Build a classifier
 
 1. Open **Studio**, start a new classifier, and select **Image classification**.
-2. Give the classifier a name. Choose **Add examples** to create at least two classes and add images, or **Import file** to upload a ZIP with a label CSV and its images. Text classifiers use the same entry-method choices.
-3. Give related photos of the same subject a shared related-image group. Groups stay together during evaluation. Exact duplicates are grouped automatically and cannot have conflicting labels.
+2. Give the classifier a name. Choose **Add examples** to create at least two classes and add images, or **Import file** to upload a ZIP with one folder per label.
+3. If photos show the same subject, assign a shared related-image group by hand or in a ZIP with a label CSV. Groups stay together during evaluation. Exact duplicates are grouped automatically and cannot have conflicting labels.
 4. Select **Validate image dataset** or **Validate ZIP dataset**. Review the label counts and the processed previews: these show the crop the classifier actually sees.
 5. Continue to training. The run continues in the workspace if you leave the page.
 6. Review the held-out metrics, per-label performance, confusion matrix, and mistake thumbnails. Try new files in the image playground.
@@ -18,7 +18,21 @@ Use variation in subjects, backgrounds, lighting, and camera angles. Avoid treat
 
 ## Import an image ZIP
 
-Choose **Import file** and select a ZIP containing exactly one UTF-8 CSV and the images it references. The CSV must have `filename,label` columns; `class` is accepted as an alias for `label`. An optional `group_id` column groups related images. Each filename is listed once and is relative to the CSV's folder, with forward slashes and matching case.
+Choose **Import file** and select a ZIP with one folder per label. Put JPEG (`.jpg` or `.jpeg`), PNG, or static WebP images directly in each label folder. The folders can be at the ZIP root or inside one common parent folder. Folder names must still be distinct after trimming leading and trailing spaces.
+
+```text
+photos.zip
+  cat/
+    cat-1.jpg
+    cat-2.jpg
+    cat-3.jpg
+  dog/
+    dog-1.jpg
+    dog-2.jpg
+    dog-3.jpg
+```
+
+If you need to group related photos or list files explicitly, include exactly one UTF-8 CSV. When present, its rows are used instead of folder names. The CSV must have `filename,label` columns; `class` is accepted as an alias for `label`. An optional `group_id` column groups related images. List each filename once, relative to the CSV's folder, with forward slashes and matching case.
 
 For example:
 
@@ -48,7 +62,7 @@ The CSV and image folders may also be inside a common parent folder in the ZIP. 
 
 Choose **Validate ZIP dataset** to import and validate in one step. A rejected ZIP does not leave a partial dataset. Review the same class counts and processed previews as a manually assembled image dataset, then continue to the shared training flow. The original ZIP is not needed after import. ZIPs are for dataset import; the prediction playground and public API continue to accept individual image files.
 
-ZIP uploads share the 50 MiB total request limit, including multipart overhead. The ZIP must also expand to at most 50 MiB, its CSV must be at most 5 MiB, and each referenced image must satisfy the existing image limits. The number of CSV examples must fit the workspace's server-controlled plan; Free allows 20 images. Importing a ZIP does not change the plan or the required independent examples per class.
+ZIP uploads share the 50 MiB total request limit, including multipart overhead. The ZIP must also expand to at most 50 MiB, an optional CSV must be at most 5 MiB, and each example must satisfy the existing image limits. Free allows 20 images, whether the labels come from folders or a CSV. Importing a ZIP does not change the plan or the required independent examples per class.
 
 ## Files, limits, and preprocessing
 

@@ -21,7 +21,7 @@ export function ExampleChooser({ inputType, examples = DEFAULT_EXAMPLES, sampleL
 
 export function DatasetHeader({ inputType, name, setName, mode, onModeChange, busy }) {
   return <>
-    <div className="panel-heading"><div><h2>Your examples, ready to learn from.</h2><p>Create classes and add examples, or import a dataset file.</p></div><span className="section-tag">{inputType === "image" ? "IMAGES" : "TEXT"}</span></div>
+    <div className="panel-heading"><div><h2>Label examples for your task.</h2><p>{inputType === "image" ? "Import a ZIP with one folder per label, or add labeled photos by hand." : "Add labeled text by hand or import a CSV with a text and label column."}</p></div><span className="section-tag">{inputType === "image" ? "IMAGES" : "TEXT"}</span></div>
     <label className="field-label" htmlFor="project-name">CLASSIFIER NAME</label>
     <input id="project-name" className="text-input" value={name} maxLength={120} disabled={busy} onChange={event => setName(event.target.value)} placeholder={inputType === "image" ? "e.g. Product photo sorting" : "e.g. Support ticket routing"} />
     <div className="segmented dataset-entry-tabs" aria-label="Dataset entry method">{[["manual", "Add examples"], ["import", "Import file"]].map(([value, title]) => <button key={value} type="button" aria-pressed={mode === value} className={mode === value ? "selected" : ""} disabled={busy} onClick={() => onModeChange(value)}>{title}</button>)}</div>

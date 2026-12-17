@@ -17,7 +17,7 @@
 .home-kicker { display: inline-flex; align-items: center; gap: 10px; color: #717ba4; font-size: 10px; font-weight: 600; letter-spacing: 1.65px; line-height: 1.7; }
 .home-kicker > span { width: 6px; height: 6px; border-radius: 50%; background: #3a53dc; }
 .home-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-block: 104px 92px; }
-.home-hero h1 { font-size: clamp(42px, 4.4vw, 64px); line-height: 1.08; letter-spacing: -3.5px; white-space: nowrap; font-weight: 600; margin: 23px 0 28px; }
+.home-hero h1 { font-size: clamp(42px, 4.4vw, 64px); line-height: 1.08; letter-spacing: -3.5px; font-weight: 600; margin: 23px 0 28px; }
 .home-hero h1 > span { color: #3a53dc; }
 .home-hero-copy > p:not(.home-hero-fine) { color: #697184; font-size: 17px; line-height: 1.85; max-width: 420px; margin: 0 0 30px; }
 .home-hero-actions { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
@@ -52,6 +52,7 @@
 .home-example-input { position: relative; background: #f7f8fd; border: 1px solid #e6e9f5; border-radius: 7px; padding: 17px 18px; }
 .home-small-label { font-size: 8px; letter-spacing: 1px; color: #97a0be; font-weight: 600; }
 .home-example-input p { min-height: 43px; padding-right: 10px; font-size: 13px; line-height: 1.7; margin: 12px 0 8px; color: #4e566f; }
+.home-example-photo { display: block; max-width: 100%; height: 130px; object-fit: contain; margin-top: 10px; border-radius: 4px; }
 .home-message-icon { position: absolute; bottom: 12px; right: 12px; color: #a7b1d2; font-size: 20px; }
 .home-example-result { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 17px; font-size: 10px; color: #81889e; }
 .home-result-check { color: #84a48c; margin-right: 4px; }

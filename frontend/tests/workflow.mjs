@@ -21,7 +21,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(baseURL);
-  await page.getByRole("heading", { name: /Your decisions/, level: 1 }).waitFor();
+  await page.getByRole("heading", { name: /Text and image classifiers/, level: 1 }).waitFor();
   assert.match(await page.title(), /sortfish/);
   await page.getByRole("button", { name: "Try shipping example", exact: true }).click();
   assert.match(await page.locator(".home-example-result strong").textContent(), /Shipping/);
@@ -31,6 +31,13 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "test-results/homepage-mobile.png", fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "Homepage overflows on mobile");
+  await page.getByRole("button", { name: /Sort photos by what they show/ }).press("Enter");
+  assert.equal(await page.getByRole("button", { name: "Fish photos", exact: true }).evaluate(button => button === document.activeElement), true);
+  await page.getByRole("button", { name: "Try clownfish example", exact: true }).click();
+  await page.getByRole("img", { name: "A striped clownfish", exact: true }).evaluate(image => image.decode());
+  assert.match(await page.locator(".home-example-result strong").textContent(), /Clownfish/);
+  assert.equal(await page.getByRole("link", { name: "CC BY-SA 3.0", exact: true }).getAttribute("href"), "https://creativecommons.org/licenses/by-sa/3.0/");
+  await page.screenshot({ path: "test-results/homepage-image-demo-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("link", { name: "Build your first classifier" }).click();
   await page.waitForURL("**/studio");

@@ -18,9 +18,9 @@ Open http://127.0.0.1:8000 for the homepage and pricing, then select **Open Stud
 New to Studio? Start the optional **Image tutorial** or **Text tutorial** to learn with a fish dataset. You’ll review and validate labeled examples, train a new classifier, inspect its evaluation, and make a prediction. Choose **Skip tutorial** to use your own data immediately. See the [Studio training tutorial](fish-examples.md) for details.
 
 1. Select **Text classification** or **Image classification**. Both builders offer **Add examples** and **Import file**.
-2. Add classes and labeled examples by hand, or import a text CSV or an image ZIP. Map CSV columns if needed, validate the examples, and review the dataset summary. See the [image workflow](image-classification.md) for ZIP layout and image previews.
+2. Add classes and labeled examples by hand, import a text CSV, or import an image ZIP with one folder per label. Map text CSV columns if needed, validate the examples, and review the dataset summary. See the [image workflow](image-classification.md) for ZIP layouts and image previews.
 3. Train the classifier. Training settings are chosen automatically.
-4. Review per-label performance, the confusion matrix, and mistakes. Try new texts.
+4. Review per-label performance, the confusion matrix, and mistakes on held-out examples. Try new text or images.
 5. Create a classifier API key or download a complete export under **Connect your decision model**.
 
 Each text has one label. Labels are discovered from your data. Optional `id` and `group_id` columns retain identities and keep related examples together during evaluation. Exact duplicate texts share a group automatically. Each label needs at least three independent groups for the default split; this is a minimum to run training, not enough to establish reliable quality.

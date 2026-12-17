@@ -645,33 +645,29 @@ function App() {
               <div className="page-heading">
                 <div>
                   <div className="eyebrow">
-                    {stage === "results"
-                      ? "YOUR CUSTOM DECISION MODEL"
-                      : "TRAIN DECISIONS FOR YOUR SOFTWARE."}
+                    {stage === "results" ? "TRAINED ON YOUR EXAMPLES" : "ONE CLASSIFIER PER TASK"}
                   </div>
                   <h1>
                     {stage === "results" ? (
                       <>
-                        Meet your decision model<span className="accent">.</span>
+                        Meet your classifier<span className="accent">.</span>
                       </>
                     ) : (
                       <>
-                        Teach it your
-                        <br />
-                        decision task<span className="accent">.</span>
+                        Train your own classifier<span className="accent">.</span>
                       </>
                     )}
                   </h1>
                   <p>
                     {stage === "results"
                       ? `${model?.name} · ${report ? Object.keys(report.seed_metrics.per_class).length : 0} labels`
-                      : "Train a custom classifier on labeled text or images. Get predictions your application can use."}
+                      : "Start with a small dataset of labeled text or images. Train and evaluate it in this workspace, then export a Python or ONNX bundle for offline CPU predictions."}
                   </p>
                 </div>
                 <div className="hero-art" aria-hidden="true">
                   <span>{(stage === "results" ? imageModel : inputType === "image") ? "Your images" : "Your text"}</span>
                   <b>→</b>
-                  <span>Your decision</span>
+                  <span>Your labels</span>
                 </div>
               </div>
               <div className="steps" aria-label="Classifier creation progress">
@@ -701,7 +697,7 @@ function App() {
                 ))}
                 <span className="steps-caption">
                   {stage === "data"
-                    ? "Define your decision with labeled examples."
+                    ? "Choose one task and label your examples."
                     : stage === "train"
                       ? "Your examples teach the labels."
                       : "Made from your examples."}
@@ -896,7 +892,7 @@ function App() {
                       ) : (
                         <>
                           <p className="summary-intro">
-                            {inputType === "image" ? "Two classes are enough. Add at least three independent images per class for training and evaluation; five or more are recommended. Related images count as one group." : entryMode === "manual" ? "Create at least two classes and add text samples for each. Three independent examples per class are required for training and evaluation." : "All you need is a text column and a label column."}
+                            {inputType === "image" ? "Start with at least two labels and aim for five or more varied images per label. Each label needs at least three independent groups for training and evaluation." : entryMode === "manual" ? "Create at least two classes and add text samples for each. Three independent examples per class are required for training and evaluation." : "All you need is a text column and a label column."}
                           </p>
                           {inputType !== "image" && entryMode === "import" && <div className="csv-example">
                             <div>
@@ -919,7 +915,7 @@ function App() {
                           <div className="small-note">
                             <Icon name="info" size={16} />
                             <p>
-                              {inputType === "image" ? "The image count is per class; you do not need three classes." : "Use at least 3 independent examples per label to run training and evaluation. More varied examples help your model learn."}
+                              {inputType === "image" ? "Use a shared group for related photos of the same subject so they stay together during evaluation." : "Use at least 3 independent examples per label to run training and evaluation. More varied examples help your model learn."}
                             </p>
                           </div>
                           <button
@@ -932,10 +928,8 @@ function App() {
                       )}
                     </section>
                     <div className="margin-note">
-                      <strong>One task. Your own decision labels.</strong>
-                      <p>
-                        Use categories for routing, two outcomes for yes/no checks, or ordered labels for scoring. Train one classifier for each task.
-                      </p>
+                      <strong>Choose where your data goes.</strong>
+                      <p>Studio uploads examples to this deployment and runs training there. Run your own Studio to control where datasets are stored and training runs.</p>
                     </div>
                   </aside>
                 </div>
@@ -1052,7 +1046,7 @@ function App() {
                             <span>
                               Use downloaded prediction files only
                               <small>
-                                Enable after the first training run has downloaded the required files.
+                                Use the files already cached on this deployment. The first training run may need to download them.
                               </small>
                             </span>
                           </label>
@@ -1070,7 +1064,7 @@ function App() {
                         </details>
                         <div className="train-action">
                           <span>
-                            <span className="status-dot" /> Training runs in your workspace
+                            <span className="status-dot" /> Training runs on this Studio deployment
                           </span>
                           <button
                             className="button primary"
@@ -1409,7 +1403,7 @@ function App() {
           )}
           <footer className="page-footer">
             <span>
-              {authenticated ? <><span className="status-dot" /> Your classifiers stay in your workspace.</> : "Train a classifier in Studio to get started."}
+              {authenticated ? <><span className="status-dot" /> Export your classifier to run predictions independently.</> : "Train a classifier in Studio to get started."}
             </span>
             <span>sortfish · Studio</span>
           </footer>

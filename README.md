@@ -1,6 +1,6 @@
 # sortfish
 
-Build custom decision models for your software. Train on labeled text or images, review evaluation results, and call predictions through an API. Text classifiers also provide structured choices, yes/no probabilities, and ordered scores. Export complete Python / ONNX bundles to run predictions independently.
+Train small, task-specific text and image classifiers from your own labeled examples. Run sortfish on infrastructure you control to keep training data in your workspace. Review results on held-out examples, then serve predictions from the workspace API or export a standalone Python or ONNX bundle for offline CPU inference.
 
 ## Quickstart
 
