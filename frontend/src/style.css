@@ -214,17 +214,11 @@ textarea:focus {
   white-space: nowrap;
 }
 .brand-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   flex-shrink: 0;
-  color: #fff;
-  background: var(--accent);
-  border-radius: 8px;
   height: 31px;
   width: 31px;
 }
-.brand-icon svg { width: 100%; height: 100%; }
 .brand-period {
   color: var(--accent);
 }
