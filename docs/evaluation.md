@@ -1,6 +1,6 @@
 # Evaluation
 
-Training uses grouped holdouts and training-only cross-validation. Related examples must share a `group_id` to prevent them appearing on both sides of the split. Class balance, per-label metrics, group-level metrics, and mistakes are available in the UI. Saved prediction weights are fitted only to the training partition, matching the displayed evaluation.
+Training uses grouped holdouts and training-only cross-validation. Related examples must share a `group_id` to prevent them appearing on both sides of the split. Class balance, per-label metrics, group-level metrics, and mistakes are available in the UI. Saved prediction weights are fitted only to the training partition, matching the displayed evaluation. New classifiers select regularization using training-fold group log loss, with macro-F1 breaking exact ties.
 
 Predictions always choose a training label. Include representative “other” examples if your task needs that category. Scores are not calibrated confidence estimates. Inputs beyond the recorded token limit fail without truncation.
 

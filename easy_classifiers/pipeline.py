@@ -52,21 +52,18 @@ def split_manifest(rows, seed, test_fraction):
     return manifest, train, test
 
 
-def _validation_candidates(folds, classes, grouped_log_loss):
-    label_indices = {label: i for i, label in enumerate(classes)} if grouped_log_loss else None
+def _validation_candidates(folds, classes):
+    label_indices = {label: i for i, label in enumerate(classes)}
     for l2 in L2_VALUES:
         scores, losses = [], []
         for fit_labels, valid_rows, fit_x, valid_x in folds:
             head = fit_head(fit_x, fit_labels, l2)
             valid_labels, valid_scores = _group_scores(valid_rows, probabilities(valid_x, head), classes)
             scores.append(metrics(valid_labels, valid_scores, classes)["macro_f1"])
-            if label_indices is not None:
-                losses.append(-sum(log(max(row[label_indices[label]], 1e-15))
-                                   for label, row in zip(valid_labels, valid_scores)) / len(valid_labels))
-        candidate = {"l2": l2, "fold_seed_macro_f1": scores, "mean_seed_macro_f1": sum(scores) / len(scores)}
-        if grouped_log_loss:
-            candidate.update(fold_seed_log_loss=losses, mean_seed_log_loss=sum(losses) / len(losses))
-        yield candidate
+            losses.append(-sum(log(max(row[label_indices[label]], 1e-15))
+                               for label, row in zip(valid_labels, valid_scores)) / len(valid_labels))
+        yield {"l2": l2, "fold_seed_macro_f1": scores, "mean_seed_macro_f1": sum(scores) / len(scores),
+               "fold_seed_log_loss": losses, "mean_seed_log_loss": sum(losses) / len(losses)}
 
 
 def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=8, seed=42, progress=None):
@@ -110,19 +107,16 @@ def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=
                 fit_x, valid_x = features[fit_indices], features[valid_indices]
             folds.append((fit_labels, valid_rows, fit_x, valid_x))
         option_candidates = []
-        for candidate in _validation_candidates(folds, classes, grouped_log_loss=image_input):
+        for candidate in _validation_candidates(folds, classes):
             if image_input:
                 candidate["preprocessing_version"] = option.metadata["preprocessing"]["version"]
             option_candidates.append(candidate)
             candidates.append(candidate)
             progress("validation", 50 + 30 * len(candidates) // (len(encoded) * len(L2_VALUES)))
-        if image_input:
-            # Macro F1 on a few validation groups is coarse; choose the candidate
-            # with better validation probability quality, then higher macro F1.
-            selected = min(option_candidates,
-                           key=lambda item: (item["mean_seed_log_loss"], -item["mean_seed_macro_f1"]))
-        else:
-            selected = max(option_candidates, key=lambda item: item["mean_seed_macro_f1"])
+        # Macro F1 on a few validation groups is coarse; choose the candidate
+        # with better validation probability quality, then higher macro F1.
+        selected = min(option_candidates,
+                       key=lambda item: (item["mean_seed_log_loss"], -item["mean_seed_macro_f1"]))
         # Keep the original crop unless the whole frame improves training-fold macro F1.
         if best is None or selected["mean_seed_macro_f1"] > best["mean_seed_macro_f1"]:
             best, selected_encoder, train_x = selected, option, features

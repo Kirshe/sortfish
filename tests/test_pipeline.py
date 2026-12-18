@@ -81,6 +81,37 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(a["features"], b["features"])
         self.assertNotIn("sentinel", a["features"]["vocabulary"])
 
+    def test_text_validation_selects_lower_group_log_loss_over_higher_macro_f1(self):
+        generator = torch.Generator().manual_seed(0)
+        count, dimension = 10, 12
+        labels = [index % 2 for index in range(count)]
+        direction = torch.randn(dimension, generator=generator)
+        features = torch.randn(count, dimension, generator=generator)
+        features[torch.tensor(labels) == 0] -= 0.5 * direction
+        features[torch.tensor(labels) == 1] += 0.5 * direction
+        features = torch.cat([features, torch.randn(2, dimension, generator=generator)])
+        classes = ["a" if label == 0 else "b" for label in labels] + ["a", "b"]
+        rows = [{"id": str(i), "group_id": str(i), "label": classes[i], "text": str(i)}
+                for i in range(count + 2)]
+        fixed = {str(index): features[index] for index in range(count + 2)}
+
+        class FixedTextEncoder:
+            metadata = {"kind": "fixed-test-encoder"}
+
+            def cached_encode(self, texts, batch_size=8):
+                return torch.stack([fixed[text] for text in texts])
+
+        artifact, report, _ = train_one("modernbert", rows, list(range(count)),
+                                        [count, count + 1], FixedTextEncoder())
+        selected = next(row for row in report["validation"] if row["l2"] == report["selected_l2"])
+        self.assertEqual(report["selected_l2"], 0.01)
+        self.assertEqual(selected["mean_seed_log_loss"],
+                         min(row["mean_seed_log_loss"] for row in report["validation"]))
+        self.assertGreater(max(row["mean_seed_macro_f1"] for row in report["validation"]),
+                           selected["mean_seed_macro_f1"])
+        self.assertTrue(all("fold_seed_log_loss" in row for row in report["validation"]))
+        self.assertEqual(artifact["head"]["l2"], 0.01)
+
     def test_existing_different_split_is_not_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
