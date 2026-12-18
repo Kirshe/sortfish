@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from copy import copy
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ import torch
 from torch.nn import functional as F
 
 from .features import DEFAULT_CACHE, local_fingerprint
-from .image_processing import PREPROCESSING, image_digest, preprocess_image
+from .image_processing import image_digest, preprocess_image, resolve_preprocessing
 
 
 DEFAULT_IMAGE_MODEL = "facebook/dinov2-small"
@@ -37,7 +38,8 @@ class FrozenImageEncoder:
             "kind": "dinov2", "model_id": model_id, "revision": resolved,
             "local_fingerprint": local_fingerprint(model_id) if local else None,
             "pooling": "cls", "normalize": "l2", "dimension": config.hidden_size,
-            "dtype": "float32", "extraction_version": 1, "preprocessing": PREPROCESSING,
+            "dtype": "float32", "extraction_version": 1,
+            "preprocessing": resolve_preprocessing(expected["preprocessing"] if expected is not None else None),
             "software": {"torch": torch.__version__, "transformers": transformers.__version__,
                          "pillow": PIL.__version__, "numpy": np.__version__},
         }
@@ -49,13 +51,23 @@ class FrozenImageEncoder:
         self.model.eval()
         self.device = device
 
+    def with_preprocessing(self, config):
+        config = resolve_preprocessing(config)
+        if self.metadata["preprocessing"] == config:
+            return self
+        variant = copy(self)
+        variant.metadata = {**self.metadata, "preprocessing": config}
+        return variant
+
     def encode(self, images, batch_size=8):
         if not isinstance(images, (list, tuple)) or not images or type(batch_size) is not int or batch_size < 1:
             raise ValueError("Provide images and a positive batch size")
         parts = []
+        config = self.metadata["preprocessing"]
         with torch.inference_mode():
             for start in range(0, len(images), batch_size):
-                pixels = torch.from_numpy(np.stack([preprocess_image(image) for image in images[start:start + batch_size]]))
+                pixels = torch.from_numpy(np.stack([preprocess_image(image, config)
+                                                   for image in images[start:start + batch_size]]))
                 hidden = self.model(pixel_values=pixels.to(self.device)).last_hidden_state[:, 0]
                 parts.append(F.normalize(hidden.float(), dim=1).cpu())
         return torch.cat(parts).clone()

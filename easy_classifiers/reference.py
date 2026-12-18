@@ -56,8 +56,9 @@ def openapi_document(rate_limit=60):
     document["info"]["description"] += (
         " Image classifiers accept 1–10 multipart image files, up to 5 MiB and 16 megapixels each, "
         "with a 50 MiB total request limit. JPEG, PNG, and static WebP are supported. "
-        "Images are EXIF-oriented, converted to RGB (transparency on white), resized on their shortest edge to 256, "
-        "and center-cropped to 224 by 224. The typed decision endpoint supports text classifiers only.")
+        "Images are oriented using EXIF and converted to RGB (transparency on white). Each classifier uses the "
+        "image preparation chosen during training: a 224 by 224 center crop or the whole photo resized to fit and padded. "
+        "The typed decision endpoint supports text classifiers only.")
     prediction = document["paths"]["/v1/models/{model_id}/predict"]["post"]
     prediction["summary"] = "Classify texts or images using the classifier's input type"
     prediction["description"] = "Use JSON texts for text classifiers or repeated multipart images files for image classifiers. Results preserve input order; image_index starts at zero."

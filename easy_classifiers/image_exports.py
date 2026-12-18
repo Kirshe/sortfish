@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 
 from .classifier import Classifier
 from .exports import PredictionGraph
-from .image_processing import PREPROCESSING, preprocess_image
+from .image_processing import preprocess_image
 
 
 class ImagePredictionGraph(PredictionGraph):
@@ -36,7 +36,7 @@ def export_image_onnx(encoder, head, destination):
     import onnxruntime as ort
 
     graph = ImagePredictionGraph(encoder.model, head).eval()
-    pixels = torch.from_numpy(np.stack([preprocess_image(sample_image())] * 2))
+    pixels = torch.from_numpy(preprocess_image(sample_image(), encoder.metadata["preprocessing"]))[None]
     with torch.inference_mode():
         torch.onnx.export(graph, (pixels,), str(destination), input_names=["pixel_values"],
                           output_names=["probabilities"], opset_version=18, dynamo=False,
@@ -71,7 +71,7 @@ def build_image_bundle(model_folder, cache_dir, format, lock):
             folder = Path(temporary)
             config = {"schema_version": 2, "input_type": "image", "format": format,
                       "task": "single_label_classification", "labels": classifier.labels,
-                      "head": classifier.artifact["head"], "preprocessing": PREPROCESSING}
+                      "head": classifier.artifact["head"], "preprocessing": encoder.metadata["preprocessing"]}
             requirements = f"numpy=={version('numpy')}\nPillow=={version('Pillow')}\n"
             if format == "python":
                 encoder.model.save_pretrained(folder / "encoder", safe_serialization=True)
@@ -101,7 +101,7 @@ def build_image_bundle(model_folder, cache_dir, format, lock):
                 "print(classifier.predict(['/path/to/image.jpg']))\n```\n\n"
                 "All weights and preprocessing are included. Predictions run offline after dependencies are installed; "
                 "keep the bundle files together. JPEG, PNG, and static WebP files up to 5 MiB and 16 megapixels are supported. "
-                "Images are oriented, converted to RGB, resized, and center-cropped to 224 by 224. "
+                "Images are prepared automatically using the same settings as the hosted classifier. "
                 "Outputs contain image_index, label, and probabilities in saved label order. Scores are not calibrated confidence. "
                 "Training images are not included. example.png is an original geometric illustration created by sortfish, "
                 "provided under CC0; it does not demonstrate your classifier's accuracy.\n\n"

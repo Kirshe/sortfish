@@ -13,14 +13,25 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_REQUEST_BYTES = 50 * 1024 * 1024
 MAX_IMAGE_PIXELS = 16_000_000
 MAX_IMAGE_BATCH = 10
-PREPROCESSING = {
-    "version": 1, "shortest_edge": 256, "crop_size": 224,
+_COMMON = {
     "resample": "bicubic", "orientation": "exif", "color": "rgb",
     "alpha_background": [255, 255, 255], "rescale": 1 / 255,
     "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225],
     "max_bytes": MAX_IMAGE_BYTES, "max_pixels": MAX_IMAGE_PIXELS,
     "max_resize_pixels": MAX_IMAGE_PIXELS,
 }
+CENTER_CROP_PREPROCESSING = {"version": 1, "shortest_edge": 256, "crop_size": 224, **_COMMON}
+PREPROCESSING = {
+    "version": 2, "size": 224, "padding_rgb": [124, 116, 104], **_COMMON,
+}
+
+
+def resolve_preprocessing(config=None):
+    if config is None or config == PREPROCESSING:
+        return PREPROCESSING
+    if config == CENTER_CROP_PREPROCESSING:
+        return CENTER_CROP_PREPROCESSING
+    raise ValueError("Unsupported image preprocessing configuration")
 
 
 def image_bytes(source):
@@ -42,8 +53,10 @@ def decode_image(source):
                     raise ValueError("Choose a JPEG, PNG, or static WebP image")
                 if image.width * image.height > MAX_IMAGE_PIXELS:
                     raise ValueError("Images must contain at most 16 megapixels")
+                # Keep input limits consistent for both saved preprocessing versions.
                 ratio = max(image.size) / min(image.size)
-                if int(PREPROCESSING["shortest_edge"] * ratio) * PREPROCESSING["shortest_edge"] > PREPROCESSING["max_resize_pixels"]:
+                shortest = CENTER_CROP_PREPROCESSING["shortest_edge"]
+                if int(shortest * ratio) * shortest > CENTER_CROP_PREPROCESSING["max_resize_pixels"]:
                     raise ValueError("Image is too narrow or too wide; use a less extreme aspect ratio")
                 image.load()
                 image = ImageOps.exif_transpose(image)
@@ -63,10 +76,13 @@ def image_digest(source):
 
 
 def processed_image(source, config=None):
-    config = PREPROCESSING if config is None else config
-    if config != PREPROCESSING:
-        raise ValueError("Unsupported image preprocessing configuration")
+    config = resolve_preprocessing(config)
     image = decode_image(source)
+    if config is PREPROCESSING:
+        size = (config["size"], config["size"])
+        if image.size == size:
+            return image
+        return ImageOps.pad(image, size, Image.Resampling.BICUBIC, color=tuple(config["padding_rgb"]))
     width, height = image.size
     shortest = config["shortest_edge"]
     size = (shortest, int(height * shortest / width)) if width <= height else (int(width * shortest / height), shortest)

@@ -25,7 +25,10 @@ from easy_classifiers.data import fingerprint, split_groups
 from easy_classifiers.exports import build_bundle
 from easy_classifiers.image_data import load_image_examples
 from easy_classifiers.image_features import FrozenImageEncoder
-from easy_classifiers.image_processing import PREPROCESSING, decode_image, image_digest, preprocess_image
+from easy_classifiers.image_processing import (
+    CENTER_CROP_PREPROCESSING, PREPROCESSING, decode_image, image_digest, preprocess_image, processed_image,
+)
+from easy_classifiers.linear import probabilities
 from easy_classifiers.pipeline import save_result, train_one
 from easy_classifiers.web import create_app
 from easy_classifiers.web_worker import execute_run
@@ -36,6 +39,15 @@ def picture(index=0, label=0, mode="RGB", size=(300, 240)):
     image = Image.new("RGB", size, (180 + index, 30, 20) if label == 0 else (20, 30, 180 + index))
     ImageDraw.Draw(image).rectangle((30 + index, 40, 80 + index, 100), fill=(10, 200, 40 + index))
     image = image.convert(mode)
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
+
+
+def edge_picture(index, label):
+    image = Image.new("RGB", (448, 224), (118, 118, 118))
+    color = (180 + index, 30, 20) if label == 0 else (20, 30, 180 + index)
+    ImageDraw.Draw(image).rectangle((0, 0, 119, 223), fill=color)
     output = io.BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()
@@ -102,14 +114,79 @@ class ImageTests(ImageFixtures, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "aspect ratio"):
             decode_image(picture(size=(1, 1000)))
 
-    def test_preprocessing_matches_reference_processor(self):
+    def test_full_frame_keeps_off_center_subjects_without_stretching(self):
+        landscape = Image.new("RGB", (448, 224), "blue")
+        ImageDraw.Draw(landscape).rectangle((0, 64, 63, 159), fill="red")
+        for image, subject, background, padding in (
+            (landscape, (12, 112), (40, 112), (12, 40)),
+            (landscape.transpose(Image.Transpose.TRANSPOSE), (112, 12), (112, 40), (40, 12)),
+            (landscape.crop((0, 0, 224, 224)), (12, 112), (80, 112), None),
+        ):
+            with self.subTest(size=image.size):
+                content = io.BytesIO()
+                image.save(content, format="PNG")
+                preview = processed_image(content.getvalue())
+                self.assertEqual(preview.size, (224, 224))
+                self.assertEqual(preview.getpixel(subject), (255, 0, 0))
+                self.assertEqual(preview.getpixel(background), (0, 0, 255))
+                if padding is not None:
+                    self.assertEqual(preview.getpixel(padding), tuple(PREPROCESSING["padding_rgb"]))
+                    x, y = padding
+                    np.testing.assert_allclose(preprocess_image(content.getvalue())[:, y, x], 0, atol=0.01)
+
+    def test_legacy_crop_matches_reference_processor(self):
         from transformers import BitImageProcessor
+        config = CENTER_CROP_PREPROCESSING
         processor = BitImageProcessor(size={"shortest_edge": 256}, crop_size={"height": 224, "width": 224},
-                                      image_mean=PREPROCESSING["mean"], image_std=PREPROCESSING["std"])
+                                      image_mean=config["mean"], image_std=config["std"])
         for size in ((300, 240), (251, 333), (224, 224)):
             content = picture(size=size)
             expected = processor(images=decode_image(content), return_tensors="np")["pixel_values"][0]
-            np.testing.assert_allclose(preprocess_image(content), expected, atol=1e-6)
+            np.testing.assert_allclose(preprocess_image(content, config), expected, atol=1e-6)
+
+    def test_image_validation_selects_candidate_with_lowest_group_log_loss(self):
+        rows = [{"id": f"{label}-{i}", "group_id": f"{label}-{i}", "label": label, "image": picture(i, j)}
+                for j, label in enumerate(("red", "blue")) for i in range(5)]
+        train, test = split_groups(rows)
+        artifact, report, _ = train_one("dinov2", rows, train, test, self.encoder)
+        version = artifact["features"]["preprocessing"]["version"]
+        self.assertEqual(version, 1)
+        candidates = [row for row in report["validation"] if row["preprocessing_version"] == version]
+        selected = next(row for row in candidates if row["l2"] == report["selected_l2"])
+        expected = min(candidates, key=lambda row: (row["mean_seed_log_loss"], -row["mean_seed_macro_f1"]))
+        self.assertEqual(selected["l2"], expected["l2"])
+        self.assertLess(selected["mean_seed_log_loss"], candidates[0]["mean_seed_log_loss"])
+
+    def test_image_log_loss_selection_can_override_higher_validation_macro_f1(self):
+        generator = torch.Generator().manual_seed(0)
+        count, dimension = 10, 12
+        labels = [index % 2 for index in range(count)]
+        direction = torch.randn(dimension, generator=generator)
+        features = torch.randn(count, dimension, generator=generator)
+        features[torch.tensor(labels) == 0] -= 0.5 * direction
+        features[torch.tensor(labels) == 1] += 0.5 * direction
+        features = torch.cat([features, torch.randn(2, dimension, generator=generator)])
+        classes = ["a" if label == 0 else "b" for label in labels] + ["a", "b"]
+        rows = [{"id": str(i), "group_id": str(i), "label": classes[i], "image": i} for i in range(count + 2)]
+        fixed = {index: features[index] for index in range(count + 2)}
+
+        class FixedEncoder:
+            def __init__(self, config=CENTER_CROP_PREPROCESSING):
+                self.metadata = {"kind": "dinov2", "preprocessing": config}
+
+            def with_preprocessing(self, config):
+                return FixedEncoder(config)
+
+            def cached_encode(self, images, batch_size=8):
+                return torch.stack([fixed[image] for image in images])
+
+        artifact, report, _ = train_one("dinov2", rows, list(range(count)), [count, count + 1], FixedEncoder())
+        candidates = [row for row in report["validation"] if row["preprocessing_version"] == 1]
+        self.assertGreater(max(row["mean_seed_macro_f1"] for row in candidates),
+                           next(row["mean_seed_macro_f1"] for row in candidates
+                                if row["l2"] == report["selected_l2"]))
+        self.assertEqual(report["selected_l2"], 0.01)
+        self.assertEqual(artifact["features"]["preprocessing"]["version"], 1)
 
     def test_frozen_embeddings_and_cache_identity(self):
         before = {name: value.clone() for name, value in self.encoder.model.state_dict().items()}
@@ -117,17 +194,22 @@ class ImageTests(ImageFixtures, unittest.TestCase):
         together = self.encoder.cached_encode(images)
         self.assertTrue(torch.equal(together, self.encoder.cached_encode(images)))
         self.assertTrue(torch.allclose(together.flip(0), self.encoder.cached_encode(images[::-1]), atol=1e-6))
+        legacy = self.encoder.with_preprocessing(CENTER_CROP_PREPROCESSING)
+        legacy_features = legacy.cached_encode(images)
+        self.assertTrue(torch.allclose(legacy_features, legacy.encode(images), atol=1e-6))
+        self.assertFalse(torch.allclose(together, legacy_features))
         np.testing.assert_allclose(together.norm(dim=1), np.ones(2), atol=1e-6)
         self.assertFalse(any(value.requires_grad for value in self.encoder.model.parameters()))
         for name, value in self.encoder.model.state_dict().items():
             self.assertTrue(torch.equal(before[name], value))
 
     def test_binary_and_multiclass_training_holdout_and_complete_exports(self):
-        for labels in (("left", "right"), ("a", "b", "c")):
-            with self.subTest(labels=labels), tempfile.TemporaryDirectory() as temporary:
+        for labels, make_picture in ((("left", "right"), picture), (("a", "b", "c"), picture),
+                                     (("left", "right"), edge_picture)):
+            with self.subTest(labels=labels, subject=make_picture.__name__), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 workspace = Workspace(root / "workspace")
-                images = [picture(i + j * 6, j % 2) for j in range(len(labels)) for i in range(5)]
+                images = [make_picture(i + j * 6, j % 2) for j in range(len(labels)) for i in range(5)]
                 manifest = [{"label": label} for label in labels for _ in range(5)]
                 dataset = workspace.upload_images("Image fixture", images, manifest)
                 run = workspace.create_run(dataset["id"], {"offline": True})
@@ -136,11 +218,19 @@ class ImageTests(ImageFixtures, unittest.TestCase):
                 train, test = split_groups(rows)
                 before = {name: value.clone() for name, value in self.encoder.model.state_dict().items()}
                 artifact, report, predictions = train_one("dinov2", rows, train, test, self.encoder)
+                config = artifact["features"]["preprocessing"]
+                if make_picture is edge_picture:
+                    self.assertEqual(config, PREPROCESSING)
+                    self.assertEqual(report["seed_metrics"]["accuracy"], 1.0)
+                elif len(labels) == 2:
+                    self.assertEqual(config, CENTER_CROP_PREPROCESSING)
                 changed = [dict(row) for row in rows]
                 for index in test:
                     changed[index]["label"] = labels[(labels.index(changed[index]["label"]) + 1) % len(labels)]
-                other, _, _ = train_one("dinov2", changed, train, test, self.encoder)
+                other, other_report, _ = train_one("dinov2", changed, train, test, self.encoder)
+                self.assertEqual(artifact["features"], other["features"])
                 self.assertEqual(artifact["head"], other["head"])
+                self.assertEqual(report["validation"], other_report["validation"])
                 for name, value in self.encoder.model.state_dict().items():
                     self.assertTrue(torch.equal(before[name], value))
                 save_result(folder, artifact, report, predictions)
@@ -149,6 +239,9 @@ class ImageTests(ImageFixtures, unittest.TestCase):
                 source = Classifier(folder / "model.json", offline=True)
                 varied = [picture(mode="RGBA"), picture(2, 1, mode="L"), picture(3, size=(240, 310))]
                 expected = source.predict(varied)
+                selected_encoder = self.encoder.with_preprocessing(config)
+                self.assertEqual([list(row["probabilities"].values()) for row in expected],
+                                 probabilities(selected_encoder.encode(varied), artifact["head"]))
                 for format in ("python", "onnx"):
                     extracted = root / format
                     with zipfile.ZipFile(build_bundle(folder, root / "cache", format)) as archive:
@@ -267,6 +360,7 @@ class ImageWebTests(ImageFixtures, unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(dataset["input_type"], "image")
                 preview = await client.get(dataset["preview"][0]["url"])
                 self.assertEqual(preview.headers["content-type"], "image/png")
+                np.testing.assert_array_equal(decode_image(preview.content), processed_image(images[0]))
                 response = await client.post("/api/runs", json={"dataset_id": dataset["id"], "offline": True})
                 self.assertEqual(response.status_code, 202, response.text)
                 run = response.json()
@@ -275,7 +369,11 @@ class ImageWebTests(ImageFixtures, unittest.IsolatedAsyncioTestCase):
                     execute_run(app.state.workspace, run, root / "cache")
                 self.assertEqual(app.state.workspace.run(run["id"])["status"], "succeeded")
                 app.state.workspace.image_path(dataset["id"], "image-1").write_bytes(b"changed dataset")
-                self.assertEqual((await client.get(f"/api/models/{run['id']}/images/image-1")).status_code, 200)
+                model_preview = await client.get(f"/api/models/{run['id']}/images/image-1")
+                self.assertEqual(model_preview.status_code, 200)
+                model_artifact = json.loads((app.state.workspace.run_folder(run["id"]) / "model.json").read_text())
+                np.testing.assert_array_equal(decode_image(model_preview.content),
+                                              processed_image(images[0], model_artifact["features"]["preprocessing"]))
                 key = (await client.post(f"/api/models/{run['id']}/keys", json={"name": "Images"})).json()
                 headers = {"Authorization": "Bearer " + key["key"]}
                 url = f"/v1/models/{run['id']}/predict"

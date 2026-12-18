@@ -4,6 +4,7 @@ import csv
 import json
 from collections import defaultdict
 from importlib.metadata import PackageNotFoundError, version
+from math import log
 from pathlib import Path
 
 import torch
@@ -23,8 +24,7 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def seed_metrics(rows, scores, classes=None):
-    classes = label_vocabulary(rows) if classes is None else classes
+def _group_scores(rows, scores, classes):
     grouped = defaultdict(list)
     labels = {}
     for row, score in zip(rows, scores):
@@ -33,7 +33,13 @@ def seed_metrics(rows, scores, classes=None):
     groups = sorted(grouped)
     means = [[sum(score[i] for score in grouped[group]) / len(grouped[group])
               for i in range(len(classes))] for group in groups]
-    return metrics([labels[group] for group in groups], means, classes)
+    return [labels[group] for group in groups], means
+
+
+def seed_metrics(rows, scores, classes=None):
+    classes = label_vocabulary(rows) if classes is None else classes
+    labels, means = _group_scores(rows, scores, classes)
+    return metrics(labels, means, classes)
 
 
 def split_manifest(rows, seed, test_fraction):
@@ -46,52 +52,88 @@ def split_manifest(rows, seed, test_fraction):
     return manifest, train, test
 
 
+def _validation_candidates(folds, classes, grouped_log_loss):
+    label_indices = {label: i for i, label in enumerate(classes)} if grouped_log_loss else None
+    for l2 in L2_VALUES:
+        scores, losses = [], []
+        for fit_labels, valid_rows, fit_x, valid_x in folds:
+            head = fit_head(fit_x, fit_labels, l2)
+            valid_labels, valid_scores = _group_scores(valid_rows, probabilities(valid_x, head), classes)
+            scores.append(metrics(valid_labels, valid_scores, classes)["macro_f1"])
+            if label_indices is not None:
+                losses.append(-sum(log(max(row[label_indices[label]], 1e-15))
+                                   for label, row in zip(valid_labels, valid_scores)) / len(valid_labels))
+        candidate = {"l2": l2, "fold_seed_macro_f1": scores, "mean_seed_macro_f1": sum(scores) / len(scores)}
+        if grouped_log_loss:
+            candidate.update(fold_seed_log_loss=losses, mean_seed_log_loss=sum(losses) / len(losses))
+        yield candidate
+
+
 def train_one(kind, rows, train_indices, test_indices, encoder=None, batch_size=8, seed=42, progress=None):
     progress = progress or (lambda phase, value: None)
     train_rows = [rows[i] for i in train_indices]
     test_rows = [rows[i] for i in test_indices]
     image_input = kind == "dinov2"
     field = "image" if image_input else "text"
-    texts = [row[field] for row in rows]
-    train_texts = [row[field] for row in train_rows]
+    train_inputs = [row[field] for row in train_rows]
+    test_inputs = [row[field] for row in test_rows]
     labels = [row["label"] for row in train_rows]
     classes = label_vocabulary(train_rows)
     if len(classes) < 2 or any(row["label"] not in classes for row in test_rows):
         raise ValueError("Training must contain at least two labels and cover every test label")
     progress("encoding", 15)
-    embeddings = encoder.cached_encode(texts, batch_size) if encoder else None
-    progress("validation", 50)
-    train_x = embeddings[train_indices] if embeddings is not None else None
-    folds = []
-    for fit_indices, valid_indices in validation_folds(train_rows, seed):
-        fit_rows = [train_rows[i] for i in fit_indices]
-        valid_rows = [train_rows[i] for i in valid_indices]
-        if kind == "tfidf":
-            features = fit_tfidf([row["text"] for row in fit_rows])
-            fit_x = transform_tfidf([row["text"] for row in fit_rows], features)
-            valid_x = transform_tfidf([row["text"] for row in valid_rows], features)
-        else:
-            fit_x, valid_x = train_x[fit_indices], train_x[valid_indices]
-        folds.append((fit_rows, valid_rows, fit_x, valid_x))
+    if image_input:
+        from .image_processing import CENTER_CROP_PREPROCESSING, PREPROCESSING
 
-    candidates = []
-    for candidate_index, l2 in enumerate(L2_VALUES):
-        scores = []
-        for fit_rows, valid_rows, fit_x, valid_x in folds:
-            head = fit_head(fit_x, [row["label"] for row in fit_rows], l2)
-            scores.append(seed_metrics(valid_rows, probabilities(valid_x, head), classes)["macro_f1"])
-        candidates.append({"l2": l2, "fold_seed_macro_f1": scores,
-                           "mean_seed_macro_f1": sum(scores) / len(scores)})
-        progress("validation", 50 + int(30 * (candidate_index + 1) / len(L2_VALUES)))
-    # Candidates are strongest regularization first; exact ties favor that choice.
-    best = max(candidates, key=lambda item: item["mean_seed_macro_f1"])
-    if kind == "tfidf":
-        feature_config = fit_tfidf(train_texts)
-        train_x = transform_tfidf(train_texts, feature_config)
-        test_x = transform_tfidf([row["text"] for row in test_rows], feature_config)
+        # Try both views on training groups only; do not use the holdout to pick a view.
+        options = [encoder.with_preprocessing(config) for config in (CENTER_CROP_PREPROCESSING, PREPROCESSING)]
+        encoded = [(option, option.cached_encode(train_inputs, batch_size)) for option in options]
     else:
-        feature_config = encoder.metadata
-        test_x = embeddings[test_indices]
+        embeddings = encoder.cached_encode([row[field] for row in rows], batch_size) if encoder else None
+        encoded = [(encoder, embeddings[train_indices] if embeddings is not None else None)]
+
+    progress("validation", 50)
+    partitions = validation_folds(train_rows, seed)
+    candidates = []
+    best = None
+    for option, features in encoded:
+        folds = []
+        for fit_indices, valid_indices in partitions:
+            fit_labels = [labels[i] for i in fit_indices]
+            valid_rows = [train_rows[i] for i in valid_indices]
+            if features is None:
+                fit_inputs = [train_inputs[i] for i in fit_indices]
+                vocabulary = fit_tfidf(fit_inputs)
+                fit_x = transform_tfidf(fit_inputs, vocabulary)
+                valid_x = transform_tfidf([train_inputs[i] for i in valid_indices], vocabulary)
+            else:
+                fit_x, valid_x = features[fit_indices], features[valid_indices]
+            folds.append((fit_labels, valid_rows, fit_x, valid_x))
+        option_candidates = []
+        for candidate in _validation_candidates(folds, classes, grouped_log_loss=image_input):
+            if image_input:
+                candidate["preprocessing_version"] = option.metadata["preprocessing"]["version"]
+            option_candidates.append(candidate)
+            candidates.append(candidate)
+            progress("validation", 50 + 30 * len(candidates) // (len(encoded) * len(L2_VALUES)))
+        if image_input:
+            # Macro F1 on a few validation groups is coarse; choose the candidate
+            # with better validation probability quality, then higher macro F1.
+            selected = min(option_candidates,
+                           key=lambda item: (item["mean_seed_log_loss"], -item["mean_seed_macro_f1"]))
+        else:
+            selected = max(option_candidates, key=lambda item: item["mean_seed_macro_f1"])
+        # Keep the original crop unless the whole frame improves training-fold macro F1.
+        if best is None or selected["mean_seed_macro_f1"] > best["mean_seed_macro_f1"]:
+            best, selected_encoder, train_x = selected, option, features
+
+    if kind == "tfidf":
+        feature_config = fit_tfidf(train_inputs)
+        train_x = transform_tfidf(train_inputs, feature_config)
+        test_x = transform_tfidf(test_inputs, feature_config)
+    else:
+        feature_config = selected_encoder.metadata
+        test_x = selected_encoder.cached_encode(test_inputs, batch_size) if image_input else embeddings[test_indices]
     progress("fitting", 85)
     head = fit_head(train_x, labels, best["l2"])
     progress("evaluation", 92)

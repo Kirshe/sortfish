@@ -283,13 +283,13 @@ def create_app(workspace_dir=ROOT / ".web", cache_dir=ROOT / ".cache", start_wor
     async def image_preview(request: Request):
         params = request.path_params
         run = "model_id" in params
-        if run:
-            model_folder(params["model_id"])
+        folder = model_folder(params["model_id"]) if run else None
         location = workspace.image_path(params["model_id"] if run else params["dataset_id"], params["image_id"], run=run)
 
         def render():
+            config = json.loads((folder / "model.json").read_text())["features"]["preprocessing"] if run else None
             output = io.BytesIO()
-            processed_image(location).save(output, format="PNG")
+            processed_image(location, config).save(output, format="PNG")
             return output.getvalue()
 
         return Response(await run_in_threadpool(render), media_type="image/png")

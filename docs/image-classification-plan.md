@@ -1,6 +1,6 @@
 # Image classification implementation plan
 
-Status: implemented. This document records the design and implementation milestones. See [Image classification](image-classification.md) for the shipped workflow, limits, and examples. Later Builder updates also add manual text samples and ZIP image imports through the shared entry-method controls.
+Status: implemented. This document records the original design and implementation milestones. See [Image classification](image-classification.md) for the current workflow, limits, and examples. New classifiers now compare using the whole photo with using its center.
 
 ## Outcome and scope
 

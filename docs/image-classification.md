@@ -7,7 +7,7 @@ Train a classifier to assign one of your labels to each image, then use it throu
 1. Open **Studio**, start a new classifier, and select **Image classification**.
 2. Give the classifier a name. Choose **Add examples** to create at least two classes and add images, or **Import file** to upload a ZIP with one folder per label.
 3. If photos show the same subject, assign a shared related-image group by hand or in a ZIP with a label CSV. Groups stay together during evaluation. Exact duplicates are grouped automatically and cannot have conflicting labels.
-4. Select **Validate image dataset** or **Validate ZIP dataset**. Review the label counts and the processed previews: these show the crop the classifier actually sees.
+4. Select **Validate image dataset** or **Validate ZIP dataset**. Review the label counts and whole-photo previews. You do not need to resize or crop your photos before uploading.
 5. Continue to training. The run continues in the workspace if you leave the page.
 6. Review the held-out metrics, per-label performance, confusion matrix, and mistake thumbnails. Try new files in the image playground.
 7. Under **Connect your decision model**, create a classifier API key or download either standalone bundle format.
@@ -77,7 +77,7 @@ ZIP uploads share the 50 MiB total request limit, including multipart overhead. 
 
 Animated, corrupt, unsupported, and oversized images are rejected. Extremely narrow or wide images that would exceed the 16-megapixel intermediate resize budget are also rejected. Each uploaded example counts toward the dataset limit, including duplicates. The server checks the operator-controlled plan during upload, validation, and new training. Larger plan counts do not remove per-file or request byte limits. Paid plan cards remain previews.
 
-Images are oriented using EXIF, converted to RGB, resized so the shortest edge is 256 pixels, and center-cropped to 224 × 224. Transparent pixels are composited on white. Pixel values are rescaled and normalized consistently across training, hosted prediction, and both bundle formats. Objects near an edge can be cropped out; review the processed previews before training.
+Images are oriented using EXIF and converted to RGB, with transparent pixels composited on white. Training automatically compares a 224 × 224 center crop with the whole photo resized to fit inside the same square without stretching. Your classifier uses the whole photo if that works better on its training validation groups, and the center crop otherwise. Mistake thumbnails, hosted prediction, and both bundle formats use the preparation chosen during training. Existing classifiers and their downloads keep their saved preparation.
 
 The first image run downloads its prediction files separately from the text prediction files. Later runs reuse them. The downloaded-files-only option works once those files have been cached. Training and prediction run on CPU by default.
 

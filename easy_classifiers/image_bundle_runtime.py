@@ -17,8 +17,7 @@ class Classifier:
         spec = importlib.util.spec_from_file_location("_bundle_image_processing", self.directory / "image_processing.py")
         self.processing = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.processing)
-        if self.config["preprocessing"] != self.processing.PREPROCESSING:
-            raise ValueError("Unsupported image preprocessing configuration")
+        self.preprocessing = self.processing.resolve_preprocessing(self.config["preprocessing"])
         if self.config["format"] == "onnx":
             import onnxruntime as ort
 
@@ -42,7 +41,7 @@ class Classifier:
             raise ValueError("Provide a nonempty image list and a positive batch size")
         results = []
         for start in range(0, len(images), batch_size):
-            pixels = np.stack([self.processing.preprocess_image(image, self.config["preprocessing"])
+            pixels = np.stack([self.processing.preprocess_image(image, self.preprocessing)
                                for image in images[start:start + batch_size]])
             if self.config["format"] == "onnx":
                 scores = self.session.run(["probabilities"], {"pixel_values": pixels})[0]

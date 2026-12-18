@@ -79,7 +79,7 @@ export function ImageDatasetBuilder({ name, setName, dataset, sampleLimit, onSav
     {error && <p className="inline-error" role="alert">{error}</p>}
     <button className="button primary" disabled={busy || examples.length === 0 || !name.trim()} onClick={save}>{busy ? "Checking images…" : "Validate image dataset"}</button>
     </>}
-    {dataset?.input_type === "image" && <><h3>What your classifier sees</h3><p className="muted fine-print">Images are oriented, resized, and center-cropped. These previews show the exact crop used for training and prediction.</p><div className="image-grid">{dataset.preview.map(image => <figure className="image-example" key={image.id}><img className="image-thumbnail" src={image.url} alt={`${image.label}: ${image.id}`} loading="lazy" /><figcaption>{image.label}</figcaption></figure>)}</div></>}
+    {dataset?.input_type === "image" && <><h3>Image previews</h3><p className="muted fine-print">These previews show your whole photos. Training automatically checks whether using the whole photo or its center works better.</p><div className="image-grid">{dataset.preview.map(image => <figure className="image-example" key={image.id}><img className="image-thumbnail" src={image.url} alt={`${image.label}: ${image.id}`} loading="lazy" /><figcaption>{image.label}</figcaption></figure>)}</div></>}
     {exampleContent}
   </section>;
 }
@@ -117,7 +117,7 @@ export function ImagePlayground({ modelId, send, tutorial = false, onPredicted }
     <div className="panel-heading"><div><span className="eyebrow accent">TRY SOMETHING NEW</span><h2>Classify new images.</h2></div></div>
     {tutorial && <div className="tutorial-samples"><span>Use a photo from the tutorial dataset, or upload your own.</span><div className="tutorial-actions"><button type="button" className="button secondary small" disabled={busy} onClick={() => chooseSample("goldfish")}>Use goldfish sample</button><button type="button" className="button secondary small" disabled={busy} onClick={() => chooseSample("clownfish")}>Use clownfish sample</button></div><small>Photos: <a href="https://commons.wikimedia.org/wiki/File:Carassius_auratus_197778318.jpg" target="_blank" rel="noreferrer">Jackson Kusack · CC0</a> and <a href="https://commons.wikimedia.org/wiki/File:Amphiprion_ocellaris_(Clown_anemonefish)_by_Nick_Hobgood.jpg" target="_blank" rel="noreferrer">Nick Hobgood · CC BY-SA 3.0</a>.</small>{files.length > 0 && <p>Selected: {files.map(file => file.name).join(", ")}</p>}</div>}
     <form onSubmit={predict}><label className="field-label">Images to classify<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={event => { generation.current += 1; setFiles(Array.from(event.target.files)); setResults(null); setError(""); }} /></label>
-      <p className="muted fine-print">Choose 1–10 images, up to 5 MiB and 16 megapixels each. Images are resized and center-cropped, just like your training previews.</p>
+      <p className="muted fine-print">Choose 1–10 images, up to 5 MiB and 16 megapixels each. No manual resizing is needed.</p>
       <button className="button primary full-width" disabled={busy || !files.length}>{busy ? "Classifying…" : "Classify images"}</button></form>
     {error && <p className="inline-error" role="alert">{error}</p>}
     <div aria-live="polite">{results?.map(result => <div className="prediction-result" key={result.image_index}>

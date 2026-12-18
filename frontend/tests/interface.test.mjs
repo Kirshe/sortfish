@@ -455,7 +455,6 @@ test("image labels, multipart upload, training, image playground, and applicable
     }
     ui.button("Validate image dataset").click();
     await waitFor(() => ui.document.querySelector(".ready-note"));
-    assert.match(ui.document.body.textContent, /exact crop/);
     ui.button("Continue to training").click();
     await waitFor(() => ui.document.querySelector(".training-summary"));
     ui.button("Train classifier").click();

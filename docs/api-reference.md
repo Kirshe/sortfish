@@ -203,7 +203,7 @@ Example response; labels and scores are illustrative:
 }
 ```
 
-Results stay in input order. `image_index` starts at zero; each result includes every saved label in `probabilities`. Images are EXIF-oriented, converted to RGB (transparency on white), resized to a shortest edge of 256, and center-cropped to 224 × 224, matching the Builder previews and standalone bundles. See [image classification](image-classification.md).
+Results stay in input order. `image_index` starts at zero; each result includes every saved label in `probabilities`. Images are oriented using EXIF and converted to RGB (transparency on white). Each classifier uses the image preparation chosen during training: a 224 × 224 center crop or the whole photo resized to fit and padded. Standalone bundles use the same preparation. See [image classification](image-classification.md).
 
 Image batches contain 1–10 JPEG, PNG, or static WebP files. Each file must be nonempty, at most 5 MiB, and at most 16 megapixels when decoded. Total multipart requests, including overhead, must be at most 50 MiB. Corrupt, animated, and unsupported images are rejected. Content-compressed requests are unsupported. Keys, rate limits, revocation, and request IDs behave the same as for text predictions.
 
