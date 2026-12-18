@@ -15,6 +15,18 @@ pricing or shut you off next quarter.
 
 ## Demo
 
+### Text classification
+
+[![Text-classification demo preview](docs/media/sortfish-text-flow-poster.jpg)](docs/media/sortfish-text-flow.mp4)
+
+[Watch the text-classifier demo (43 sec, MP4)](docs/media/sortfish-text-flow.mp4).
+It shows how to train a classifier on labelled support messages, review its evaluation, classify a new
+message, and explore the export options.
+
+### Image classification
+
+[![Image-classification demo preview](docs/media/sortfish-image-flow-poster.jpg)](docs/media/sortfish-image-flow.mp4)
+
 [Watch the image-classifier demo (1 min, MP4)](docs/media/sortfish-image-flow.mp4).
 It shows how to train a classifier on labelled pet photos, review its evaluation, classify new images,
 and export an ONNX bundle.
