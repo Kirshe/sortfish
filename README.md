@@ -13,6 +13,12 @@ can run on your own machine — as an API or as a folder of Python you keep fore
 No prompt engineering. No data leaving your network. No dependency on a model vendor that can change
 pricing or shut you off next quarter.
 
+## Demo
+
+[Watch the image-classifier demo (1 min, MP4)](docs/media/sortfish-image-flow.mp4).
+It shows how to train a classifier on labelled pet photos, review its evaluation, classify new images,
+and export an ONNX bundle.
+
 ## What it does
 
 1. **Bring examples.** Upload a CSV of `text,label`, or a ZIP of labelled images, or type a handful in
